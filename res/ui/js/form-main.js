@@ -5,7 +5,7 @@
  * - 绑定关闭按钮
  * - 初始化 layui 组件
  * - 加载缓存数据并回填表单
- * - 初始化任务列表、夜航手册配置列表
+ * - 初始化任务列表、夜航手册和步入梦乡配置列表
  * - 绑定各模块事件
  *
  * 具体业务逻辑分散在其他 js 文件中，尽量不要把大段功能重新塞回这里。
@@ -42,14 +42,17 @@ layui.use(['form', 'layer', 'element'], function() {
     // 恢复需要手动渲染的复杂字段。
     initTaskList(data);
     initModConfigList(data);
+    initAnhei4ConfigList(data);
 
     renderTaskList();
     renderModList();
+    renderAnhei4List();
 
     form.render();
 
     // 绑定各功能模块的交互事件。
     bindTaskListEvents(layer);
     bindModConfigEvents(layer);
+    bindAnhei4ConfigEvents(layer);
     bindFormSubmit(form, layer);
 });

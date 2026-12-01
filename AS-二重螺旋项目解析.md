@@ -73,6 +73,7 @@ erchong/
             ├── form-main.js     # 表单初始化/提交
             ├── task-list.js     # 任务队列增删/排序，JSON 存隐藏域 #input_task_list
             ├── mod-config.js    # 夜航手册(mod)专用配置
+            ├── anhei4-config.js # 步入梦乡任务配置列表（任务名称、次数、轮次）
             └── update-log.js    # 更新日志渲染及自动更新日志弹窗
 ```
 
@@ -92,6 +93,7 @@ erchong/
 ### uiconfig 关键字段
 - `task_list`：JSON 字符串，`[{"type": "mijin"}, ...]`，按顺序执行
 - `task_loop`：on/off 是否无限循环整个队列
+- `anhei4_config_list`：步入梦乡配置的 JSON 字符串，每项为 `{name, num, boci}`；支持委托-探险、委托-扼守、委托-驱离、委托-避险，次数和轮次为正整数，轮次默认 1（旧缓存自动补齐）。前端支持添加、删除、保存和回填；任务执行逻辑尚未接入。
 - `global_check_game_is_offline`：掉线检测开关
 - `global_check_month_card` / `global_do_mosaic` / `global_timed_offline`(+`_value` HH:MM:SS) / `global_time_5_offline`
 - `refresh_time_is_execute_mihan`：整点插队执行委托密函

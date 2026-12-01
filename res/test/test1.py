@@ -32,6 +32,7 @@ from ...res.task.AutoGameActivityTask import AutoGameActivityTask
 from ...res.task.AutoDailyTaskTask import AutoDailyTaskTask
 from ...res.task.AutoZEWeaponTask import AutoZEWeaponTask
 from ...res.task.AutoLMYYTask import AutoLMYYTask
+from ...res.task.AutoAnhei4Task import AutoAnhei4Task
 
 # 云游戏
 from ...res.assets.cloud_color import *
@@ -52,6 +53,7 @@ import inspect
 
 def test11(uiconfig):
     time.sleep(2)
+    print(uiconfig.get("anhei4_config_list"))
     # 迷津
     # task = AutoMijinTask(uiconfig)
     # task.close_mijin()
@@ -121,6 +123,10 @@ def test11(uiconfig):
     # 联袂演绎
     # task = AutoLMYYTask(uiconfig)
     # task.action_dodge_to_w()
+
+    # 暗黑四
+    task = AutoAnhei4Task(uiconfig)
+    task.go_to_level()
 
     # 日常任务
     # task = AutoDailyTaskTask(uiconfig)

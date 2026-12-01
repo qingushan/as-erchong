@@ -20,6 +20,7 @@ from ...res.task.AutoGameActivityTask import AutoGameActivityTask
 from ...res.task.AutoDailyTaskTask import AutoDailyTaskTask
 from ...res.task.AutoZEWeaponTask import AutoZEWeaponTask
 from ...res.task.AutoLMYYTask import AutoLMYYTask
+from ...res.task.AutoAnhei4Task import AutoAnhei4Task
 
 # 云游戏
 from ...res.cloud_task.CloudAutoWeaponBreakTask import CloudAutoWeaponBreakTask
@@ -78,6 +79,7 @@ class AppGame:
             "cjsxj": AutoCJSXJTask,
             "ze_weapon": AutoZEWeaponTask,
             "lmyy": AutoLMYYTask,
+            "anhei4": AutoAnhei4Task,
             "game_activity": AutoGameActivityTask,
             "cloud_wuqi_tupo": CloudAutoWeaponBreakTask,
             "cloud_role_tupo": CloudAutoRoleBreakthroughTask,

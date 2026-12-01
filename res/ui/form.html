@@ -260,6 +260,7 @@
             <li>活动</li>
             <li>灾厄武器</li>
             <li>联袂演绎</li>
+            <li>暗黑四</li>
         </ul>
 
         <!-- 菜单对应的内容 -->
@@ -318,6 +319,7 @@
                                         <option value="game_activity">活动</option>
                                         <option value="ze_weapon">灾厄武器</option>
                                         <option value="lmyy">联袂演绎</option>
+                                        <option value="anhei4">暗黑四</option>
                                         <option value="cloud_wuqi_tupo">云-武器突破</option>
                                         <option value="cloud_role_tupo">云-角色突破</option>
                                         <option value="cloud_wuqi_exp">云-武器经验</option>
@@ -1785,6 +1787,108 @@
                 </div>
             </div>
 
+            <!-- 页面 步入梦乡 -->
+            <div class="layui-tab-item">
+                <div class="layui-card">
+                    <div class="layui-card-header">基础配置</div>
+                    <div class="layui-card-body">
+                        <div class="layui-form-item" style="background: #f8f8f8; padding: 10px; border-radius: 4px;">
+                            <div class="layui-row layui-col-space5">
+                                <div class="layui-col-xs6">
+                                    <select id="add_anhei4_name" aria-label="任务名称">
+                                        <option value="委托-探险" selected>委托-探险</option>
+                                        <option value="委托-扼守">委托-扼守</option>
+                                        <option value="委托-驱离">委托-驱离</option>
+                                        <option value="委托-避险">委托-避险</option>
+                                    </select>
+                                </div>
+                                <div class="layui-col-xs3">
+                                    <input type="number" id="add_anhei4_num" value="10" min="1" step="1" placeholder="次数" aria-label="次数" class="layui-input">
+                                </div>
+                                <div class="layui-col-xs3">
+                                    <input type="number" id="add_anhei4_boci" value="1" min="1" step="1" placeholder="轮次" aria-label="轮次" class="layui-input">
+                                </div>
+                            </div>
+                            <div class="layui-row" style="margin-top: 5px;">
+                                <button type="button" class="layui-btn layui-btn-sm layui-btn-fluid layui-btn-normal" id="btn_add_anhei4_config">
+                                    <i class="layui-icon layui-icon-add-1"></i> 添加执行配置
+                                </button>
+                            </div>
+                        </div>
+
+                        <table class="layui-table" lay-skin="line" style="margin-top: 0;">
+                            <colgroup>
+                                <col>
+                                <col width="60">
+                                <col width="60">
+                                <col width="60">
+                            </colgroup>
+                            <thead>
+                                <tr>
+                                    <th>任务名称</th>
+                                    <th>次数</th>
+                                    <th>轮次</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="anhei4_config_body">
+                                <!-- 动态插入 -->
+                            </tbody>
+                        </table>
+
+                        <input type="hidden" name="anhei4_config_list" id="input_anhei4_config_list" value="[]">
+
+                        <div class="layui-form-item">
+                            <label class="layui-form-label">主控角色搓招</label>
+                            <div class="layui-input-block">
+                                <select name="anhei4_role_skill">
+                                    <option value="0" selected>自定义</option>
+                                    <option value="1-1">赛琪原地e</option>
+                                    <option value="2-1">止流龙喷</option>
+                                    <option value="9-1">艾达</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="layui-form-item">
+                            <div style="display: flex; gap: 10px;">
+                                <div style="display: flex; align-items: center; flex: 1;">
+                                    <span style="white-space: nowrap; font-size: 12px; width: 120px;">技能释放间隔</span>
+                                    <input type="number" name="anhei4_skill_e_time" value="9999" placeholder="技能释放间隔" class="layui-input" style="height: 32px;">
+                                </div>
+                                <div style="display: flex; align-items: center; flex: 1;">
+                                    <span style="white-space: nowrap; font-size: 12px; width: 65px;">释放次数</span>
+                                    <input type="number" name="anhei4_skill_e_count" value="1" placeholder="释放次数" class="layui-input" style="height: 32px;">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="layui-form-item">
+                            <div style="display: flex; gap: 10px;">
+                                <div style="display: flex; align-items: center; flex: 1;">
+                                    <span style="white-space: nowrap; font-size: 12px; width: 120px;">大招释放间隔</span>
+                                    <input type="number" name="anhei4_skill_q_time" value="9999" placeholder="大招释放间隔" class="layui-input" style="height: 32px;">
+                                </div>
+                                <div style="display: flex; align-items: center; flex: 1;">
+                                    <span style="white-space: nowrap; font-size: 12px; width: 65px;">释放次数</span>
+                                    <input type="number" name="anhei4_skill_q_count" value="1" placeholder="释放次数" class="layui-input" style="height: 32px;">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="layui-form-item">
+                            <div style="display: flex; gap: 10px;">
+                                <div style="display: flex; align-items: center; flex: 1;">
+                                    <span style="white-space: nowrap; font-size: 12px; width: 120px;">魔灵释放间隔</span>
+                                    <input type="number" name="anhei4_skill_z_time" value="30" placeholder="魔灵释放间隔" class="layui-input" style="height: 32px;">
+                                </div>
+                                <div style="display: flex; align-items: center; flex: 1;">
+                                    <span style="white-space: nowrap; font-size: 12px; width: 65px;">释放次数</span>
+                                    <input type="number" name="anhei4_skill_z_count" value="1" placeholder="释放次数" class="layui-input" style="height: 32px;">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
         </div>
 
     </div>
@@ -1798,6 +1902,7 @@
 <script src="js/update-log.js"></script>
 <script src="js/task-list.js"></script>
 <script src="js/mod-config.js"></script>
+<script src="js/anhei4-config.js"></script>
 <script src="js/form-cache.js"></script>
 <script src="js/form-main.js"></script>
 

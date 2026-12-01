@@ -59,6 +59,7 @@ var TASK_TYPE_NAME_MAP = {
     game_activity: "活动",
     ze_weapon: "灾厄武器",
     lmyy: "联袂演绎",
+    anhei4: "暗黑四",
     cloud_wuqi_tupo: "云-武器突破",
     cloud_role_tupo: "云-角色突破",
     cloud_wuqi_exp: "云-武器经验",

@@ -1,0 +1,480 @@
+from ...res.task.BaseTask import BaseTask
+from ...res.combat.local.CombatSkillController import CombatSkillController
+from ...res.assets.color import *
+
+import json
+
+
+class AutoAnhei4Task(BaseTask):
+    # 暗黑四
+    def __init__(self, uiconfig=None):
+        super().__init__()
+        self.combat_skill = CombatSkillController(self)
+
+        self.uiconfig = uiconfig
+
+        self.task_name = '暗黑四'
+
+        self.level_boci = 1  # 波次
+        self.now_level_boci = 1  # 当前波次,默认1
+
+        self.anhei4_config_list = []  # 需要执行的任务
+        self.level = '委托-探险'  # 当前任务
+        self.level_type = '探险'  # 当前任务类型
+
+        self.level_max_count = 2  # 最大探索次数
+        self.level_finish_count = 0  # 探索完成次数，不论成功失败
+        self.level_ok_count = 0  # 探索成功次数
+        self.level_faile_count = 0  # 探索失败次数
+
+        self.set_skill_config()
+        self.init_level()
+
+    def set_skill_config(self):
+        # 初始化技能配置
+        self.combat_skill.init_config(self.uiconfig.get('anhei4_role_skill', '0'))
+
+    def init_level(self):
+        # 初始化
+        self.anhei4_config_list = self.uiconfig["mod_config_list"]
+        self.anhei4_config_list = json.loads(self.anhei4_config_list)
+
+        # 构建自定义技能配置传入【角色技能搓招】
+        skill_config = {
+            "skill_q_max_time": float(self.uiconfig['anhei4_skill_q_time']),
+            "skill_q_max_count": int(self.uiconfig['anhei4_skill_q_count']),
+            "skill_e_max_time": float(self.uiconfig['anhei4_skill_e_time']),
+            "skill_e_max_count": int(self.uiconfig['anhei4_skill_e_count']),
+            "skill_z_max_time": float(self.uiconfig.get('anhei4_skill_z_time', 30)),
+            "skill_z_max_count": int(self.uiconfig.get('anhei4_skill_z_count', 1)),
+        }
+        self.combat_skill.set_role_skill_config_custom(skill_config)
+        print(f"暗黑四执行配置：{self.anhei4_config_list}")
+
+    def rotate_view_to_middle_by_color(self, color_dict, color_name):
+        # 根据颜色旋转视角至中间
+        start_time = self.time()  # 开始时间，超时则退出
+        max_time = 60  # 最大超时时间
+
+        while 1:
+            if self.time() - start_time > max_time:
+                return False
+
+            point = self.find_my_color(color_dict, color_name)
+            if point:
+                res = self.position_is_left_or_right(point.x, point.y)
+                if (res == 1) or (res == 3):
+                    return True
+                if abs(point.x - self.center_x) > 100:
+                    self.rotate_view_to_close_by_ori(res, rotate_x=100)
+                else:
+                    self.rotate_view_to_close_by_ori(res)
+            else:
+                return False
+
+            self.sleep(0.1)
+
+        return False
+
+    def go_to_level(self):
+        # 前往副本
+        print(f"开始前往---{self.task_name}")
+        self.click_until_ocr(x=38, y=30, rect=[119, 277, 344, 385], pattern="商店")
+        self.sleep(1)
+        self.click_until_ocr(x=463, y=324, rect=[82, 13, 155, 64], pattern="活动")
+        self.sleep(1)
+        res = None
+        for i in range(5):
+            for i in range(5):
+                res = self.is_text_re_in_ocr(rect=[5, 77, 267, 638], pattern="([步入梦乡]).*?([步入梦乡])")  # 匹配任意两个字
+                if res:
+                    break
+                self.sleep(0.5)
+            if res:
+                break
+            else:
+                self.slide(98, 533, 106, 250, dur=1000)
+                self.sleep(4)
+        if not res:
+            print(f"没有找到--{self.task_name}，退出")
+            self.click_until_ocr(x=38, y=30, rect=[119, 277, 344, 385], pattern="商店")
+            self.sleep(1)
+            for i in range(3):
+                self.click(634, 666)
+
+            res = self.find_my_color(common_color, "角色血条-绿色")
+            if res:
+                print("成功返回主界面")
+            else:
+                print("返回主界面失败")
+
+            return False
+
+        x = res[0].x
+        y = res[0].y
+
+        self.click_until_ocr(x=x, y=y, rect=[905,71,1273,635], pattern="(步入梦乡|旅程任务|升华天赋|背包)")
+        self.sleep(1)
+
+        print(f"成功进入---{self.task_name}")
+        return True
+
+    def go_to_level_name(self):
+        # 前往副本类型
+        if self.level == '委托-探险':
+            self.click_until_ocr(331,357,rect=[823,514,1144,565],pattern="[开始挑战]+")
+            self.sleep(1)
+            self.sleep(2)
+        elif self.level == '委托-扼守':
+            self.click_until_ocr(331, 357, rect=[823, 514, 1144, 565], pattern="[开始挑战]+")
+            self.sleep(1)
+            self.click(321,644,after_sleep=2)
+        elif self.level == '委托-驱离':
+            self.click_until_ocr(331, 357, rect=[823, 514, 1144, 565], pattern="[开始挑战]+")
+            self.sleep(1)
+            self.click(514,643,after_sleep=2)
+
+        self.sleep(1)
+
+    def go_in_level(self):
+        # 进入副本
+        self.now_level_boci = 1
+        print(f"开始进入副本---{self.level}")
+        if self.level in ['委托-探险','委托-扼守','委托-驱离']:
+            if self.is_text_re_in_ocr(rect=[823, 514, 1144, 565], pattern="[开始挑战]+"):
+                print("开始挑战")
+                self.click_until_color(common_color,"角色血条-绿色",964,538,out_time=60)
+            elif self.is_text_re_in_ocr(rect=[661,630,1272,699], pattern="(再次进行|退出委托)"):
+                print("继续挑战")
+                self.click_until_color(common_color, "角色血条-绿色", 812,660, out_time=60)
+        self.sleep(2)
+
+        # 重置技能时间
+        self.combat_skill.set_role_skill_config()
+
+        print("成功进入副本")
+
+    def go_to_activate_level(self):
+        # 前往激活任务
+        if self.level_type == '驱离':
+            self.go_to_activate_level_weituo_quli()
+            return True
+        elif self.level_type == '扼守':
+            res = self.go_to_activate_level_weituo_esho()
+            if res:
+                return True
+
+        return False
+
+    def go_to_activate_level_weituo_quli(self):
+        # 驱离激活
+        self.action_jump_fly()
+        self.sleep(1)
+
+    def check_esho_combat(self):
+        # 检查扼守是否激活副本
+        res = self.is_text_re_in_ocr(rect=[11, 199, 251, 364], pattern="(保护|波次|探险家)")
+        if res:
+            print("副本激活成功")
+            return True
+        return False
+
+    def go_to_activate_level_weituo_esho(self):
+        self.sleep(1)
+        res = self.find_my_color(common_color, "任务黄色图标")
+        if res:
+            if res.x >= 800:
+                for i in range(2):
+                    self.action_jump_fly()
+                    self.sleep(1)
+                self.sleep(1)
+                self.role_restoration()
+                for i in range(20):
+                    res = self.is_text_re_in_ocr(rect=[11, 199, 251, 364], pattern="(保护|波次|探险家)")
+                    if res:
+                        print("副本激活成功")
+                        return True
+                    self.sleep(1)
+                print("激活副本失败")
+                return False
+        for i in range(10):
+            self.rotate_view_to_middle_by_color(common_color, "任务黄色图标")
+            self.action_jump_fly()
+            self.sleep(1)
+            res = self.is_text_re_in_ocr(rect=[11, 199, 251, 364], pattern="(保护|波次|探险家)")
+            if res:
+                print("副本激活成功")
+                return True
+        print("激活副本失败")
+        return False
+
+    def quit_level(self):
+        # 退出当前副本
+        print("退出当前副本")
+        self.click_color_to_color(common_color, "角色血条-绿色", common_color, "地图esc界面", x=40, y=29)
+        self.sleep(1)
+        self.click_color_to_color(common_color, "地图esc界面", common_color, "退出委托-确定", x=1189, y=639)
+        self.sleep(1)
+        self.click_color_to_color(common_color, "退出委托-确定", common_color, "副本退出-再次进行", x=797, y=429,
+                                  out_time=60)
+        self.sleep(1)
+        print("退出成功")
+
+    def level_exit(self):
+        # 副本结束，返回主界面
+        res = self.find_my_color(common_color, "副本退出-再次进行")
+        if res:
+            self.click_color_to_color(common_color, "副本退出-再次进行", common_color, "左上角红色退出", x=1141, y=672,
+                                      out_time=60)
+            self.sleep(1)
+
+        self.click_until_ocr(x=44, y=32, rect=[545, 71, 714, 124], pattern="委托")
+        self.sleep(1)
+        self.click_until_ocr(x=44, y=32, rect=[119, 277, 344, 385], pattern="商店")
+        self.sleep(1)
+
+        for i in range(3):
+            self.click(778, 684)
+
+        res = self.find_my_color(common_color, "角色血条-绿色")
+        if res:
+            print("成功返回主界面")
+        else:
+            print("返回主界面失败")
+
+    def combat_quzhu(self):
+        # 驱逐战斗
+        # 第一阶段战斗
+        for i in range(3):
+            self.skill_e()
+        # 等待小怪死亡
+        status_ = False
+        for i in range(15):
+            res = self.find_my_color(mod_color, '小怪红色图标')
+            if res:
+                if res.y < 210:
+                    print("第一阶段完成")
+                    status_ = True
+                    break
+            self.sleep(1)
+        if not status_:
+            return False
+
+        self.sleep(2)
+
+        # 前往第二阶段
+        res = self.rotate_view_direction_range(mod_color, "小怪红色图标", 0, 200)
+        if not res:
+            return False
+        self.sleep(0.5)
+
+        self.fly_spear_num(2)
+        for i in range(8):
+            self.click(994, 293, after_sleep=0.5)
+
+        # 第二阶段战斗
+        for i in range(3):
+            self.skill_e()
+        # 等待小怪死亡
+        status_ = False
+        for i in range(15):
+            res = self.find_my_color(mod_color, '小怪红色图标')
+            if res:
+                if res.x > 860:
+                    print("第二阶段完成")
+                    status_ = True
+                    break
+            self.sleep(1)
+        if not status_:
+            return False
+
+        self.sleep(2)
+
+        # 前往第三阶段
+        self.rotate_view_to_middle_by_color(mod_color, "小怪红色图标")
+
+        self.fly_spear_num(2)
+        for i in range(8):
+            self.click(994, 293, after_sleep=0.5)
+        self.sleep(1)
+        self.click(994, 293)
+
+        # 第三阶段战斗
+        for i in range(3):
+            self.skill_e()
+        self.sleep(5)
+
+        self.walk_to_w()
+        self.sleep(0.5)
+
+        self.fly_spear_num(1)
+        self.sleep(1)
+        for i in range(2):
+            self.skill_e()
+        self.sleep(3)
+
+        self.walk_to_a(1000 * 2)
+        self.sleep(1)
+
+        self.rotate_view_to_middle_by_color(mod_color, "小怪红色图标")
+        self.fly_spear_num(4)
+        self.sleep(2)
+
+        for i in range(3):
+            self.skill_e()
+
+        # 等待战斗结束
+        res = self.await_until_color(common_color, "副本退出-再次进行", time_out=30)
+        if res:
+            print("战斗成功")
+            return True
+        else:
+            print("战斗异常")
+            return False
+
+    def combat(self):
+        # 战斗
+        print("开始战斗")
+
+        start_time = self.time()
+
+        if self.level_type in ['探险','扼守']:
+            max_time = 60 * 5
+        elif self.level_type == '驱离':
+            max_time = 60 * 3
+        else:
+            max_time = 60
+
+        now_boci = 1  # 当前波次
+
+        while 1:
+            if self.time() - start_time > max_time:
+                return False
+
+            # 扼守支持无尽轮次：每轮结束选择掉落加成后继续战斗
+            if self.level_type in ['探险','扼守']:
+                res = self.find_my_color(common_color, "波次结束界面")
+                if res:
+                    print("波次结束界面,开始校验")
+                    self.sleep(1)
+                    if not self.is_text_re_in_ocr(rect=[222, 500, 1053, 543], pattern="[撒离继续桃战]+"):
+                        print("校验失败,不是波次结束界面")
+                        continue
+
+                    print(f"波次完成，当前波次：{now_boci}/{self.level_boci}")
+                    self.now_level_boci += 1
+
+                    # 整点密函插队时先退出当前副本
+                    if self.uiconfig['refresh_time_is_execute_mihan'] == 'on':
+                        res = self.is_refresh_time_execute_mihan()
+                        if res:
+                            self.click_color_to_color(common_color, "波次结束界面", common_color, "副本退出-再次进行",x=359, y=520, out_time=60)
+                            self.sleep(3)
+                            return True
+
+                    if now_boci >= self.level_boci:
+                        self.await_until_ocr(rect=[323, 501, 454, 546], pattern="离")
+                        self.click_color_to_color(common_color, "波次结束界面", common_color, "副本退出-再次进行",x=359, y=520, out_time=60)
+                        self.sleep(3)
+                        print("战斗完成")
+                        return True
+
+                    self.click_color_to_color(common_color, "波次结束界面", common_color, "副本内选择掉落加成", x=889,y=521)
+                    self.sleep(1)
+
+                    self.click(640, 496)
+                    self.sleep(3)
+                    start_time = self.time()
+                    now_boci += 1
+
+            res = self.find_my_color(common_color, "副本退出-再次进行")
+            if res:
+                if self.is_text_re_in_ocr(rect=[791, 649, 1017, 699], pattern="再次进行"):
+                    print("战斗完成")
+                    return True
+
+            # 释放技能
+            self.combat_skill.combat()
+
+            self.sleep(0.1)
+
+    def refresh_log(self):
+        # 刷新日志
+        text = f"当前任务：{self.task_name}  次数：{self.level_finish_count}/{self.level_max_count}  成功：{self.level_ok_count}  失败：{self.level_faile_count}"
+        self.logui.change_log_text(text)
+
+    def get_level_type(self):
+        # 判断当前任务类型
+        if self.level in ['委托-探险']:
+            self.level_type = '探险'
+        elif self.level in ['委托-驱离']:
+            self.level_type = '驱离'
+        elif self.level in ['委托-扼守']:
+            self.level_type = '扼守'
+        else:
+            self.level_type = '驱离'
+        print(f"当前任务类型---{self.level_type}")
+
+    def run(self):
+        for item in self.anhei4_config_list:
+            print(f"开始执行----{item}")
+            self.level = int(item["name"])
+            self.level_max_count = int(item["num"])
+
+            self.level_finish_count = 0  # 探索完成次数，不论成功失败
+            self.level_ok_count = 0  # 探索成功次数
+            self.level_faile_count = 0  # 探索失败次数
+
+            self.get_level_type()
+            # 轮次仅对扼守、探险生效；旧配置缺少 boci 时按单轮执行
+            if self.level_type in ['探险','扼守']:
+                self.level_boci = max(int(item.get("boci", 1)), 1)
+            else:
+                self.level_boci = 1
+
+            self.refresh_log()
+            self.go_to_level()
+
+            self.go_to_level_name()
+
+            while 1:
+                self.refresh_log()
+
+                print(f"计划执行 {self.level_max_count} 次,当前已完成 {self.level_finish_count} 次")
+
+                if self.level_finish_count >= self.level_max_count:
+                    print(f"任务完成,计划执行 {self.level_max_count} 次,当前已完成 {self.level_finish_count} 次")
+                    self.level_exit()
+                    break
+
+                # # 判断是否需要整点去执行密函
+                # if self.uiconfig['refresh_time_is_execute_mihan'] == 'on':
+                #     res = self.is_refresh_time_execute_mihan()
+                #     if res:
+                #         self.level_exit()
+                #         return True
+
+                self.go_in_level()
+
+                res = self.go_to_activate_level()
+                if not res:
+                    self.level_finish_count += 1
+                    self.level_faile_count += 1
+                    self.quit_level()
+                    continue
+
+                res = self.combat()
+                if res:
+                    self.level_finish_count += 1
+                    self.level_ok_count += 1
+                else:
+                    print("战斗超时")
+                    self.level_finish_count += 1
+                    self.level_faile_count += 1
+                    self.quit_level()
+
+
+
+
+
+
