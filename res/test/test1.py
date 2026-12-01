@@ -53,7 +53,7 @@ import inspect
 
 def test11(uiconfig):
     time.sleep(2)
-    print(uiconfig.get("anhei4_config_list"))
+    # print(uiconfig.get("anhei4_config_list"))
     # 迷津
     # task = AutoMijinTask(uiconfig)
     # task.close_mijin()
@@ -125,8 +125,8 @@ def test11(uiconfig):
     # task.action_dodge_to_w()
 
     # 暗黑四
-    task = AutoAnhei4Task(uiconfig)
-    task.go_to_level()
+    # task = AutoAnhei4Task(uiconfig)
+    # task.go_to_level()
 
     # 日常任务
     # task = AutoDailyTaskTask(uiconfig)

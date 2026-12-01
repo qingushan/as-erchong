@@ -36,7 +36,7 @@ class AutoAnhei4Task(BaseTask):
 
     def init_level(self):
         # 初始化
-        self.anhei4_config_list = self.uiconfig["mod_config_list"]
+        self.anhei4_config_list = self.uiconfig["anhei4_config_list"]
         self.anhei4_config_list = json.loads(self.anhei4_config_list)
 
         # 构建自定义技能配置传入【角色技能搓招】
@@ -163,6 +163,10 @@ class AutoAnhei4Task(BaseTask):
             res = self.go_to_activate_level_weituo_esho()
             if res:
                 return True
+        elif self.level_type == '探险':
+            res = self.go_to_activate_level_weituo_tanxian()
+            if res:
+                return True
 
         return False
 
@@ -208,6 +212,142 @@ class AutoAnhei4Task(BaseTask):
         print("激活副本失败")
         return False
 
+    def check_is_combat(self):
+        # 判断是否成功进入战斗
+        pattern = ""
+        rect = None
+        if self.level_type == '扼守':
+            pattern = "(波次|保护|探险家)"
+            rect = [12,214,285,399]
+        elif self.level_type == '探险':
+            pattern="(轮次|血清)"
+            rect=[4,166,159,316]
+        res = self.await_until_ocr(rect=rect,pattern=pattern,time_out=5)
+        if res:
+            print("激活副本成功")
+            return True
+        else:
+            print("激活副本失败")
+            return False
+
+    def unlocking(self):
+        # 开锁
+        rect = None
+        if self.level_type == '探险':
+            rect = [1059,545,1146,606]
+        res = self.click_until_ocr(796,360,rect=rect,pattern="快")
+        if not res:
+            print("开锁失败")
+            self.click(1227,44)
+            self.sleep(2)
+            return False
+        self.sleep(1)
+        self.click(1172,580)
+        self.sleep(2)
+
+        print("开锁成功")
+        return True
+
+    def go_to_activate_level_weituo_tanxian(self):
+        # 探险激活
+        map_type = -1
+
+        res = None
+        for i in range(10):
+            res = self.find_my_color(common_color, "任务黄色图标")
+            if res:
+                break
+            self.sleep(1)
+
+        if not res:
+            return False
+
+        if 570 < res.x < 620:
+            map_type = 0
+        else:
+            map_type = 1
+
+        print(f"当前地图:{map_type}")
+
+        if map_type == 0:
+            res = self.go_to_activate_level_tanxian_A()
+            if res:
+                return True
+        elif map_type == 1:
+            res = self.go_to_activate_level_tanxian_B()
+            if res:
+                return True
+
+        return False
+
+    def go_to_activate_level_tanxian_A(self):
+        # 探险A图
+        for i in range(4):
+            res = self.rotate_view_to_middle_by_color(common_color, "任务黄色图标")
+            if not res:
+                return False
+            self.action_jump_fly()
+            # self.sleep(1)
+            if i == 1:
+                self.skill_z()
+                self.sleep(1)
+
+        res = self.rotate_view_to_middle_by_color(common_color, "任务黄色图标")
+        self.w_and_jupm(walk_time=500)
+        self.sleep(0.5)
+
+        for i in range(10):
+            res = self.rotate_view_to_middle_by_color(common_color, "任务黄色图标")
+            if not res:
+                return False
+            self.walk_to_w(500)
+            self.sleep(0.5)
+            res = self.is_text_re_in_ocr(rect=self.interaction_text_rect["单行"], pattern="操作")
+            if res:
+                break
+
+        res = self.is_text_re_in_ocr(rect=self.interaction_text_rect["单行"], pattern="操作")
+        if not res:
+            print("激活副本失败")
+            return False
+
+        res = self.unlocking()
+        if not res:
+            return False
+
+        res = self.check_is_combat()
+        return res
+
+    def go_to_activate_level_tanxian_B(self):
+        # 探险B图
+        self.rotate_view_to_left(20, dur=500)
+        self.walk_to_w(1000 * 3)
+        self.sleep(2)
+        self.walk_to_w(1000 * 5)
+        self.rotate_view_to_left(50, dur=500)
+
+        for i in range(15):
+            res = self.rotate_view_to_middle_by_color(common_color, "任务黄色图标")
+            if not res:
+                return False
+            self.walk_to_w(400)
+            self.sleep(0.5)
+            res = self.is_text_re_in_ocr(rect=self.interaction_text_rect["单行"], pattern="操作")
+            if res:
+                break
+
+        res = self.is_text_re_in_ocr(rect=self.interaction_text_rect["单行"], pattern="操作")
+        if not res:
+            print("激活副本失败")
+            return False
+
+        res = self.unlocking()
+        if not res:
+            return False
+
+        res = self.check_is_combat()
+        return res
+
     def quit_level(self):
         # 退出当前副本
         print("退出当前副本")
@@ -222,14 +362,14 @@ class AutoAnhei4Task(BaseTask):
 
     def level_exit(self):
         # 副本结束，返回主界面
-        res = self.find_my_color(common_color, "副本退出-再次进行")
-        if res:
-            self.click_color_to_color(common_color, "副本退出-再次进行", common_color, "左上角红色退出", x=1141, y=672,
-                                      out_time=60)
-            self.sleep(1)
+        if self.level in ['委托-探险', '委托-扼守', '委托-驱离']:
+            res = self.find_my_color(common_color, "副本退出-再次进行")
+            if res:
+                self.click_color_to_color(common_color, "副本退出-再次进行", common_color, "左上角红色退出", x=1141, y=672,out_time=60)
+                self.sleep(1)
 
-        self.click_until_ocr(x=44, y=32, rect=[545, 71, 714, 124], pattern="委托")
-        self.sleep(1)
+            self.click_until_ocr(x=44, y=32, rect=[82, 13, 155, 64], pattern="活动")
+            self.sleep(1)
         self.click_until_ocr(x=44, y=32, rect=[119, 277, 344, 385], pattern="商店")
         self.sleep(1)
 
@@ -242,96 +382,6 @@ class AutoAnhei4Task(BaseTask):
         else:
             print("返回主界面失败")
 
-    def combat_quzhu(self):
-        # 驱逐战斗
-        # 第一阶段战斗
-        for i in range(3):
-            self.skill_e()
-        # 等待小怪死亡
-        status_ = False
-        for i in range(15):
-            res = self.find_my_color(mod_color, '小怪红色图标')
-            if res:
-                if res.y < 210:
-                    print("第一阶段完成")
-                    status_ = True
-                    break
-            self.sleep(1)
-        if not status_:
-            return False
-
-        self.sleep(2)
-
-        # 前往第二阶段
-        res = self.rotate_view_direction_range(mod_color, "小怪红色图标", 0, 200)
-        if not res:
-            return False
-        self.sleep(0.5)
-
-        self.fly_spear_num(2)
-        for i in range(8):
-            self.click(994, 293, after_sleep=0.5)
-
-        # 第二阶段战斗
-        for i in range(3):
-            self.skill_e()
-        # 等待小怪死亡
-        status_ = False
-        for i in range(15):
-            res = self.find_my_color(mod_color, '小怪红色图标')
-            if res:
-                if res.x > 860:
-                    print("第二阶段完成")
-                    status_ = True
-                    break
-            self.sleep(1)
-        if not status_:
-            return False
-
-        self.sleep(2)
-
-        # 前往第三阶段
-        self.rotate_view_to_middle_by_color(mod_color, "小怪红色图标")
-
-        self.fly_spear_num(2)
-        for i in range(8):
-            self.click(994, 293, after_sleep=0.5)
-        self.sleep(1)
-        self.click(994, 293)
-
-        # 第三阶段战斗
-        for i in range(3):
-            self.skill_e()
-        self.sleep(5)
-
-        self.walk_to_w()
-        self.sleep(0.5)
-
-        self.fly_spear_num(1)
-        self.sleep(1)
-        for i in range(2):
-            self.skill_e()
-        self.sleep(3)
-
-        self.walk_to_a(1000 * 2)
-        self.sleep(1)
-
-        self.rotate_view_to_middle_by_color(mod_color, "小怪红色图标")
-        self.fly_spear_num(4)
-        self.sleep(2)
-
-        for i in range(3):
-            self.skill_e()
-
-        # 等待战斗结束
-        res = self.await_until_color(common_color, "副本退出-再次进行", time_out=30)
-        if res:
-            print("战斗成功")
-            return True
-        else:
-            print("战斗异常")
-            return False
-
     def combat(self):
         # 战斗
         print("开始战斗")
@@ -341,7 +391,7 @@ class AutoAnhei4Task(BaseTask):
         if self.level_type in ['探险','扼守']:
             max_time = 60 * 5
         elif self.level_type == '驱离':
-            max_time = 60 * 3
+            max_time = 60 * 5
         else:
             max_time = 60
 
@@ -365,12 +415,12 @@ class AutoAnhei4Task(BaseTask):
                     self.now_level_boci += 1
 
                     # 整点密函插队时先退出当前副本
-                    if self.uiconfig['refresh_time_is_execute_mihan'] == 'on':
-                        res = self.is_refresh_time_execute_mihan()
-                        if res:
-                            self.click_color_to_color(common_color, "波次结束界面", common_color, "副本退出-再次进行",x=359, y=520, out_time=60)
-                            self.sleep(3)
-                            return True
+                    # if self.uiconfig['refresh_time_is_execute_mihan'] == 'on':
+                    #     res = self.is_refresh_time_execute_mihan()
+                    #     if res:
+                    #         self.click_color_to_color(common_color, "波次结束界面", common_color, "副本退出-再次进行",x=359, y=520, out_time=60)
+                    #         self.sleep(3)
+                    #         return True
 
                     if now_boci >= self.level_boci:
                         self.await_until_ocr(rect=[323, 501, 454, 546], pattern="离")
@@ -389,8 +439,9 @@ class AutoAnhei4Task(BaseTask):
 
             res = self.find_my_color(common_color, "副本退出-再次进行")
             if res:
-                if self.is_text_re_in_ocr(rect=[791, 649, 1017, 699], pattern="再次进行"):
+                if self.is_text_re_in_ocr(rect=[659,623,1267,702], pattern="(再次进行|退出委托)"):
                     print("战斗完成")
+                    self.sleep(1)
                     return True
 
             # 释放技能
@@ -405,6 +456,7 @@ class AutoAnhei4Task(BaseTask):
 
     def get_level_type(self):
         # 判断当前任务类型
+        print("判断任务类型")
         if self.level in ['委托-探险']:
             self.level_type = '探险'
         elif self.level in ['委托-驱离']:
@@ -418,7 +470,7 @@ class AutoAnhei4Task(BaseTask):
     def run(self):
         for item in self.anhei4_config_list:
             print(f"开始执行----{item}")
-            self.level = int(item["name"])
+            self.level = item["name"]
             self.level_max_count = int(item["num"])
 
             self.level_finish_count = 0  # 探索完成次数，不论成功失败
