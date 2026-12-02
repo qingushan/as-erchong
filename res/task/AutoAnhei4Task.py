@@ -40,12 +40,12 @@ class AutoAnhei4Task(BaseTask):
             self.combat_skill.init_config(skill_type)
             return True
 
-        if item["name"] in ['委托-探险','委托-驱离']:
-            if role == "9":
-                skill_type = "9-1-1"
-        elif item["name"] in ['委托-扼守']:
+        if item["name"] in ['委托-扼守']:
             if role == "9":
                 skill_type = "9-1"
+        else:
+            if role == "9":
+                skill_type = "9-1-1"
 
         print(f"当前任务主控模组:{skill_type}")
         self.combat_skill.init_config(skill_type)
@@ -149,6 +149,22 @@ class AutoAnhei4Task(BaseTask):
             self.click_until_ocr(331, 357, rect=[823, 514, 1144, 565], pattern="[开始挑战]+")
             self.sleep(1)
             self.click(514,643,after_sleep=2)
+        elif self.level.startswith("梦魇迷境"):
+            self.click_until_ocr(395, 476, rect=[969,469,1271,571], pattern="[打开宝箱前往挑战]+")
+            self.sleep(1)
+            if self.level == "梦魇迷境-西比尔":
+                self.sleep(1)
+            elif self.level == "梦魇迷境-神秘怪物":
+                self.click(315,645, after_sleep=2)
+            elif self.level == "梦魇迷境-羽化者":
+                self.click(511,644, after_sleep=2)
+            elif self.level == "梦魇迷境-雪国的野兽":
+                self.click(709,643, after_sleep=2)
+            elif self.level == "梦魇迷境-典狱长":
+                self.click(908,647, after_sleep=2)
+            elif self.level == "梦魇迷境-兔妈妈":
+                self.click(1110,644, after_sleep=2)
+
 
         self.sleep(1)
 
@@ -156,14 +172,25 @@ class AutoAnhei4Task(BaseTask):
         # 进入副本
         self.now_level_boci = 1
         print(f"开始进入副本---{self.level}")
-        if self.level in ['委托-探险','委托-扼守','委托-驱离']:
+        if self.level.startswith("委托"):
             if self.is_text_re_in_ocr(rect=[823, 514, 1144, 565], pattern="[开始挑战]+"):
                 print("开始挑战")
                 self.click_until_color(common_color,"角色血条-绿色",964,538,out_time=60)
             elif self.is_text_re_in_ocr(rect=[661,630,1272,699], pattern="(再次进行|退出委托)"):
                 print("继续挑战")
                 self.click_until_color(common_color, "角色血条-绿色", 812,660, out_time=60)
-        self.sleep(2)
+        elif self.level.startswith("梦魇迷境"):
+            if self.is_text_re_in_ocr(rect=[969,469,1271,571], pattern="[打开宝箱前往挑战]+"):
+                print("开始挑战")
+                self.click_until_color(common_color,"角色血条-绿色",1116,539,out_time=60)
+            elif self.is_text_re_in_ocr(rect=[661,630,1272,699], pattern="(再次进行|退出委托)"):
+                print("继续挑战")
+                self.click_until_color(common_color, "角色血条-绿色", 812,660, out_time=60)
+
+        if self.level.startswith("梦魇迷境"):
+            self.sleep(1)
+        else:
+            self.sleep(2)
 
         # 重置技能时间
         self.combat_skill.set_role_skill_config()
@@ -183,6 +210,9 @@ class AutoAnhei4Task(BaseTask):
             res = self.go_to_activate_level_weituo_tanxian()
             if res:
                 return True
+        elif self.level_type == '梦魇迷境':
+            self.action_jump_fly()
+            return True
 
         return False
 
@@ -408,8 +438,10 @@ class AutoAnhei4Task(BaseTask):
             max_time = 60 * 5
         elif self.level_type == '驱离':
             max_time = 60 * 5
+        elif self.level_type == '梦魇迷境':
+            max_time = 60 * 5
         else:
-            max_time = 60
+            max_time = 60 * 5
 
         now_boci = 1  # 当前波次
 
@@ -479,6 +511,8 @@ class AutoAnhei4Task(BaseTask):
             self.level_type = '驱离'
         elif self.level in ['委托-扼守']:
             self.level_type = '扼守'
+        elif self.level.startswith("梦魇迷境"):
+            self.level_type = '梦魇迷境'
         else:
             self.level_type = '驱离'
         print(f"当前任务类型---{self.level_type}")

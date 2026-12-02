@@ -4,7 +4,8 @@
  * 依赖 jQuery 和 form-options.js；由 form-main.js 初始化并传入 layui layer。
  */
 var anhei4ConfigList = [];
-var ANHEI4_TASK_NAMES = ['委托-探险', '委托-扼守', '委托-驱离', '委托-避险'];
+var ANHEI4_TASK_NAMES = ['委托-探险', '委托-扼守', '委托-驱离', '委托-避险', '梦魇迷境-西比尔',
+    '梦魇迷境-神秘怪物', '梦魇迷境-羽化者', '梦魇迷境-雪国的野兽', '梦魇迷境-典狱长', '梦魇迷境-兔妈妈'];
 
 function getAnhei4RoleName(value) {
     for (var i = 0; i < ANHEI4_ROLE_OPTIONS.length; i++) {
@@ -34,7 +35,7 @@ function initAnhei4ConfigList(data) {
     try {
         var cachedList = JSON.parse(data.anhei4_config_list || '[]');
         if ($.isArray(cachedList)) {
-            $.each(cachedList, function(index, item) {
+            $.each(cachedList, function (index, item) {
                 if (item && ANHEI4_TASK_NAMES.indexOf(item.name) !== -1 && isValidAnhei4Count(item.num)) {
                     anhei4ConfigList.push({
                         name: item.name,
@@ -56,7 +57,7 @@ function renderAnhei4List() {
     if (anhei4ConfigList.length === 0) {
         body.append('<tr><td colspan="5" style="text-align:center; color:#999; font-size:12px;">暂无计划，请上方添加</td></tr>');
     } else {
-        $.each(anhei4ConfigList, function(index, item) {
+        $.each(anhei4ConfigList, function (index, item) {
             var row = $('<tr>');
             $('<td>').text(item.name).appendTo(row);
             $('<td>').text(item.num + '次').appendTo(row);
@@ -72,7 +73,7 @@ function renderAnhei4List() {
 }
 
 function bindAnhei4ConfigEvents(layer) {
-    $('#btn_add_anhei4_config').click(function() {
+    $('#btn_add_anhei4_config').click(function () {
         var name = $('#add_anhei4_name').val();
         var num = $('#add_anhei4_num').val();
         var boci = $('#add_anhei4_boci').val();
@@ -93,14 +94,14 @@ function bindAnhei4ConfigEvents(layer) {
             layer.msg('请选择主控角色', {icon: 5, anim: 6});
             return;
         }
-        anhei4ConfigList.push({ name: name, num: String(Number(num)), boci: String(Number(boci)), role: role });
+        anhei4ConfigList.push({name: name, num: String(Number(num)), boci: String(Number(boci)), role: role});
         renderAnhei4List();
         layer.msg('已加入计划', {icon: 1, time: 800});
     });
 
-    $(document).on('click', '.btn-del-anhei4', function() {
+    $(document).on('click', '.btn-del-anhei4', function () {
         var index = $(this).data('index');
-        layer.confirm('确定删除这组配置吗？', {title: '提示', btn: ['确定', '取消']}, function(confirmIndex) {
+        layer.confirm('确定删除这组配置吗？', {title: '提示', btn: ['确定', '取消']}, function (confirmIndex) {
             anhei4ConfigList.splice(index, 1);
             renderAnhei4List();
             layer.close(confirmIndex);
