@@ -73,7 +73,7 @@ erchong/
             ├── form-main.js     # 表单初始化/提交
             ├── task-list.js     # 任务队列增删/排序，JSON 存隐藏域 #input_task_list
             ├── mod-config.js    # 夜航手册(mod)专用配置
-            ├── anhei4-config.js # 步入梦乡任务配置列表（任务名称、次数、轮次）
+            ├── anhei4-config.js # 暗黑四任务配置列表（任务名称、次数、轮次、主控角色）
             └── update-log.js    # 更新日志渲染及自动更新日志弹窗
 ```
 
@@ -93,7 +93,7 @@ erchong/
 ### uiconfig 关键字段
 - `task_list`：JSON 字符串，`[{"type": "mijin"}, ...]`，按顺序执行
 - `task_loop`：on/off 是否无限循环整个队列
-- `anhei4_config_list`：步入梦乡配置的 JSON 字符串，每项为 `{name, num, boci}`；支持委托-探险、委托-扼守、委托-驱离、委托-避险，次数和轮次为正整数，轮次默认 1（旧缓存自动补齐）。前端支持添加、删除、保存和回填；任务执行逻辑尚未接入。
+- `anhei4_config_list`：暗黑四配置的 JSON 字符串，每项为 `{name, num, boci, role}`；当前 UI 开放委托-探险、委托-扼守、委托-驱离，委托-避险暂未开放。次数和轮次为正整数，轮次默认 1。主控顺序为自定义 `0`、艾达 `9`、止流 `2`、赛琪 `1`（保存为字符串），每条任务执行前分别映射到技能模组 `0`、`9-1`、`2-1`、`1-1`。旧缓存缺少 role 时继承原全局 `anhei4_role_skill`，无旧设置则为自定义。前端支持添加、删除、保存和回填，执行入口为 `AutoAnhei4Task`；轮次仅对探险、扼守生效。技能/大招自定义参数及魔灵参数仍为页面共享配置。
 - `global_check_game_is_offline`：掉线检测开关
 - `global_check_month_card` / `global_do_mosaic` / `global_timed_offline`(+`_value` HH:MM:SS) / `global_time_5_offline`
 - `refresh_time_is_execute_mihan`：整点插队执行委托密函
@@ -155,6 +155,7 @@ CloudRoleSkillUtil(CloudBaseAction)
 | cjsxj | 沉浸式戏剧 | AutoCJSXJTask |
 | ze_weapon | 灾厄武器 | AutoZEWeaponTask |
 | lmyy | 联袂演绎 | AutoLMYYTask |
+| anhei4 | 暗黑四 | AutoAnhei4Task |
 | game_activity | 活动 | AutoGameActivityTask |
 | cloud_wuqi_tupo | 云-武器突破 | CloudAutoWeaponBreakTask |
 | cloud_role_tupo | 云-角色突破 | CloudAutoRoleBreakthroughTask |

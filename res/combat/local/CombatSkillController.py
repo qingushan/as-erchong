@@ -47,7 +47,7 @@ class CombatSkillController:
         last_time = self.skill_config.get(name + "_last_time", 0)
         return interval >= 0 and self.time() - last_time >= interval
 
-    def _cast(self, name, action, after_sleep=0, count_key=None):
+    def _cast(self, name, action, after_sleep=0.1, count_key=None):
         """按技能配置执行一组动作，并在全部动作结束后更新冷却时间。"""
         if not self._ready(name):
             return False
@@ -181,6 +181,13 @@ class CombatSkillController:
                 "skill_q_max_time": 99999, "skill_q_last_time": 0,
                 "skill_z_max_time": 10, "skill_z_last_time": 0,
             }
+        elif self.skill_type == "9-1-1":
+            # 暗黑四艾达
+            self.skill_config = {
+                "skill_q_max_time": 99999, "skill_q_last_time": 0,
+                "skill_e_max_time": 1, "skill_e_max_count": 1,
+                "skill_z_max_time": 10, "skill_z_last_time": 0,
+            }
 
         # 无论当前是自定义还是内置角色，都以任务页面的魔灵设置为准。
         # 这一步让任务类只负责传入一次 UI 配置，不再关心每个模组的默认值。
@@ -216,6 +223,7 @@ class CombatSkillController:
             "8-2": self.combat_skill_8_2,
             "8-2-2": self.combat_skill_8_2_2,
             "9-1": self.combat_skill_9_1,
+            "9-1-1": self.combat_skill_9_1_1,
         }
         handler = handlers.get(self.skill_type)
         if handler:
@@ -356,5 +364,15 @@ class CombatSkillController:
             for _ in range(15):
                 self.skill_e(after_sleep=0.5)
             self.skill_config["skill_q_last_time"] = self.time()
+        self._cast_z()
+
+    def combat_skill_9_1_1(self):
+        """艾达-暗黑四"""
+        if self._ready("skill_q"):
+            self.skill_q(after_sleep=4)
+            for _ in range(15):
+                self.skill_e(after_sleep=0.5)
+            self.skill_config["skill_q_last_time"] = self.time()
+        self._cast("skill_e", self.skill_e, after_sleep=0.5)
         self._cast_z()
 

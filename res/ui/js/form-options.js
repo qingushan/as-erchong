@@ -65,3 +65,11 @@ var TASK_TYPE_NAME_MAP = {
     cloud_wuqi_exp: "云-武器经验",
     cloud_game_activity: "云-活动"
 };
+
+// 暗黑四每条任务的主控角色，顺序与添加配置下拉框保持一致。
+var ANHEI4_ROLE_OPTIONS = [
+    { value: '0', name: '自定义' },
+    { value: '9', name: '艾达' },
+    { value: '2', name: '止流' },
+    { value: '1', name: '赛琪' }
+];

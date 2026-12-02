@@ -27,12 +27,28 @@ class AutoAnhei4Task(BaseTask):
         self.level_ok_count = 0  # 探索成功次数
         self.level_faile_count = 0  # 探索失败次数
 
-        self.set_skill_config()
+        # self.set_skill_config()
         self.init_level()
 
-    def set_skill_config(self):
-        # 初始化技能配置
-        self.combat_skill.init_config(self.uiconfig.get('anhei4_role_skill', '0'))
+    def set_skill_config(self, item=None):
+        # 每条任务独立选择技能模组；旧配置继承原全局主控。
+        skill_type = None
+        role = item["role"]
+        if role in ["0","2","1"]:
+            skill_type = {'0': '0','2': '2-1', '1': '1-1'}.get(role, '0')
+            print(f"当前任务主控模组:{skill_type}")
+            self.combat_skill.init_config(skill_type)
+            return True
+
+        if item["name"] in ['委托-探险','委托-驱离']:
+            if role == "9":
+                skill_type = "9-1-1"
+        elif item["name"] in ['委托-扼守']:
+            if role == "9":
+                skill_type = "9-1"
+
+        print(f"当前任务主控模组:{skill_type}")
+        self.combat_skill.init_config(skill_type)
 
     def init_level(self):
         # 初始化
@@ -470,6 +486,7 @@ class AutoAnhei4Task(BaseTask):
     def run(self):
         for item in self.anhei4_config_list:
             print(f"开始执行----{item}")
+            self.set_skill_config(item)
             self.level = item["name"]
             self.level_max_count = int(item["num"])
 

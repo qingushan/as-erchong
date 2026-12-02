@@ -1,10 +1,25 @@
 /*
- * 步入梦乡任务配置列表。
- * 每项结构：{ name, num, boci }，通过隐藏域 anhei4_config_list 保存和提交 JSON。
- * 依赖 jQuery；由 form-main.js 初始化并传入 layui layer。
+ * 暗黑四任务配置列表。
+ * 每项结构：{ name, num, boci, role }，通过隐藏域 anhei4_config_list 保存和提交 JSON。
+ * 依赖 jQuery 和 form-options.js；由 form-main.js 初始化并传入 layui layer。
  */
 var anhei4ConfigList = [];
 var ANHEI4_TASK_NAMES = ['委托-探险', '委托-扼守', '委托-驱离', '委托-避险'];
+
+function getAnhei4RoleName(value) {
+    for (var i = 0; i < ANHEI4_ROLE_OPTIONS.length; i++) {
+        if (ANHEI4_ROLE_OPTIONS[i].value === String(value)) {
+            return ANHEI4_ROLE_OPTIONS[i].name;
+        }
+    }
+    return '';
+}
+
+// 旧配置的全局技能模组（如 9-1）迁移成每条任务的角色编号（如 9）。
+function normalizeAnhei4Role(value) {
+    var role = String(value == null ? '0' : value).split('-')[0];
+    return getAnhei4RoleName(role) ? role : '0';
+}
 
 function isValidAnhei4Count(value) {
     var count = Number(value);
@@ -14,6 +29,8 @@ function isValidAnhei4Count(value) {
 // 旧缓存没有此字段时显示空列表；损坏的缓存或无效条目不会阻断表单初始化。
 function initAnhei4ConfigList(data) {
     anhei4ConfigList = [];
+    var legacyRole = normalizeAnhei4Role(data.anhei4_role_skill);
+    $('#add_anhei4_role').val(legacyRole);
     try {
         var cachedList = JSON.parse(data.anhei4_config_list || '[]');
         if ($.isArray(cachedList)) {
@@ -23,7 +40,8 @@ function initAnhei4ConfigList(data) {
                         name: item.name,
                         num: String(Number(item.num)),
                         // 兼容新增轮次前保存的配置，缺少或无效时默认 1 轮。
-                        boci: isValidAnhei4Count(item.boci) ? String(Number(item.boci)) : '1'
+                        boci: isValidAnhei4Count(item.boci) ? String(Number(item.boci)) : '1',
+                        role: normalizeAnhei4Role(item.role == null ? legacyRole : item.role)
                     });
                 }
             });
@@ -36,13 +54,14 @@ function initAnhei4ConfigList(data) {
 function renderAnhei4List() {
     var body = $('#anhei4_config_body').empty();
     if (anhei4ConfigList.length === 0) {
-        body.append('<tr><td colspan="4" style="text-align:center; color:#999; font-size:12px;">暂无计划，请上方添加</td></tr>');
+        body.append('<tr><td colspan="5" style="text-align:center; color:#999; font-size:12px;">暂无计划，请上方添加</td></tr>');
     } else {
         $.each(anhei4ConfigList, function(index, item) {
             var row = $('<tr>');
             $('<td>').text(item.name).appendTo(row);
             $('<td>').text(item.num + '次').appendTo(row);
             $('<td>').text(item.boci + '轮').appendTo(row);
+            $('<td>').text(getAnhei4RoleName(item.role)).appendTo(row);
             var button = $('<button type="button" class="layui-btn layui-btn-danger layui-btn-xs btn-del-anhei4" aria-label="删除配置"><i class="layui-icon layui-icon-delete"></i></button>');
             button.attr('data-index', index);
             $('<td>').css('text-align', 'center').append(button).appendTo(row);
@@ -57,6 +76,7 @@ function bindAnhei4ConfigEvents(layer) {
         var name = $('#add_anhei4_name').val();
         var num = $('#add_anhei4_num').val();
         var boci = $('#add_anhei4_boci').val();
+        var role = $('#add_anhei4_role').val();
         if (!isValidAnhei4Count(num)) {
             layer.msg('次数必须为正整数', {icon: 5, anim: 6});
             return;
@@ -69,7 +89,11 @@ function bindAnhei4ConfigEvents(layer) {
             layer.msg('请选择任务名称', {icon: 5, anim: 6});
             return;
         }
-        anhei4ConfigList.push({ name: name, num: String(Number(num)), boci: String(Number(boci)) });
+        if (!getAnhei4RoleName(role)) {
+            layer.msg('请选择主控角色', {icon: 5, anim: 6});
+            return;
+        }
+        anhei4ConfigList.push({ name: name, num: String(Number(num)), boci: String(Number(boci)), role: role });
         renderAnhei4List();
         layer.msg('已加入计划', {icon: 1, time: 800});
     });
