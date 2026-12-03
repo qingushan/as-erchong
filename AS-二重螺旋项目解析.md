@@ -93,7 +93,7 @@ erchong/
 ### uiconfig 关键字段
 - `task_list`：JSON 字符串，`[{"type": "mijin"}, ...]`，按顺序执行
 - `task_loop`：on/off 是否无限循环整个队列
-- `anhei4_config_list`：暗黑四配置的 JSON 字符串，每项为 `{name, num, boci, role}`；当前 UI 开放委托-探险、委托-扼守、委托-驱离，委托-避险暂未开放。次数和轮次为正整数，轮次默认 1。主控顺序为自定义 `0`、艾达 `9`、止流 `2`、赛琪 `1`（保存为字符串），每条任务执行前分别映射到技能模组 `0`、`9-1`、`2-1`、`1-1`。旧缓存缺少 role 时继承原全局 `anhei4_role_skill`，无旧设置则为自定义。前端支持添加、删除、保存和回填，执行入口为 `AutoAnhei4Task`；轮次仅对探险、扼守生效。技能/大招自定义参数及魔灵参数仍为页面共享配置。
+- `anhei4_config_list`：暗黑四配置的 JSON 字符串，每项为 `{name, num, boci, role}`；当前 UI 开放委托-探险、委托-扼守、委托-驱离及梦魇迷境，委托-避险暂未开放。次数和轮次为正整数，轮次默认 1。主控顺序为自定义 `0`、艾达 `9`、止流 `2`、赛琪 `1`、芙洛拉 `8`（保存为字符串）。自定义、止流、赛琪使用普通技能模组 `0`、`2-1`、`1-1`；艾达在委托-扼守中使用 `9-1`，其他任务使用 `9-1-1`。芙洛拉复用 `LMYYCombatController` 的 `8-3`，魔灵沿用其默认 10 秒、1 次，不应用暗黑四页面参数。任务持有两个控制器，由 `active_combat` 选择，进本通过 `reset_combat_skill()` 重置，委托及梦魇迷境均通过 `combat_tick()` 分发动作。前端支持添加、删除、保存和回填，旧缓存缺少 role 时由前端继承原全局主控。执行入口为 `AutoAnhei4Task`；轮次仅对探险、扼守生效。技能/大招自定义参数及其他主控的魔灵参数仍为页面共享配置。
 - `global_check_game_is_offline`：掉线检测开关
 - `global_check_month_card` / `global_do_mosaic` / `global_timed_offline`(+`_value` HH:MM:SS) / `global_time_5_offline`
 - `refresh_time_is_execute_mihan`：整点插队执行委托密函
@@ -164,6 +164,8 @@ CloudRoleSkillUtil(CloudBaseAction)
 | （未接入调度） | 云-锄大地 | CloudAutoFindPropWorldTask |
 
 > 新增任务的固定改动点：① 写 `res/task/AutoXxxTask.py`（继承 BaseTask）② `AppGame.py` import + `task_mapping` 注册 ③ `form-options.js` 的 `TASK_TYPE_NAME_MAP`（及 CHECKBOX_FIELDS）④ `form.html` 加参数页签 + 任务下拉选项 ⑤ `color.py` 加该任务的找色字典 ⑥ 调试期在 `test1.py` 单跑。
+
+暗黑四梦魇迷境对准宝箱时启用 `behind=True` 后方检测：图标在正后方时继续转身，正前方才返回成功；其他图标保留原对准行为，方位判断沿用 `BaseGame.position_is_left_or_right`。
 
 ## 七、找色/识别资产（res/assets/color.py）
 

@@ -71,5 +71,6 @@ var ANHEI4_ROLE_OPTIONS = [
     { value: '0', name: '自定义' },
     { value: '9', name: '艾达' },
     { value: '2', name: '止流' },
-    { value: '1', name: '赛琪' }
+    { value: '1', name: '赛琪' },
+    { value: '8', name: '芙洛拉' },
 ];

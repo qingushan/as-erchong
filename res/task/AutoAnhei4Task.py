@@ -1,5 +1,6 @@
 from ...res.task.BaseTask import BaseTask
 from ...res.combat.local.CombatSkillController import CombatSkillController
+from ...res.combat.local.LMYYCombatController import LMYYCombatController
 from ...res.assets.color import *
 
 import json
@@ -10,6 +11,8 @@ class AutoAnhei4Task(BaseTask):
     def __init__(self, uiconfig=None):
         super().__init__()
         self.combat_skill = CombatSkillController(self)
+        self.lmyy_combat = LMYYCombatController(self)
+        self.active_combat = self.combat_skill
 
         self.uiconfig = uiconfig
 
@@ -17,6 +20,8 @@ class AutoAnhei4Task(BaseTask):
 
         self.level_boci = 1  # 波次
         self.now_level_boci = 1  # 当前波次,默认1
+
+        self.open_box = 0   # 开启宝箱次数
 
         self.anhei4_config_list = []  # 需要执行的任务
         self.level = '委托-探险'  # 当前任务
@@ -34,6 +39,13 @@ class AutoAnhei4Task(BaseTask):
         # 每条任务独立选择技能模组；旧配置继承原全局主控。
         skill_type = None
         role = item["role"]
+        if role == "8":
+            # 芙洛拉完整复用联袂 8-3，魔灵也沿用该模组默认参数。
+            self.active_combat = self.lmyy_combat
+            self.lmyy_combat.configure("8-3")
+            return True
+
+        self.active_combat = self.combat_skill
         if role in ["0","2","1"]:
             skill_type = {'0': '0','2': '2-1', '1': '1-1'}.get(role, '0')
             print(f"当前任务主控模组:{skill_type}")
@@ -49,6 +61,19 @@ class AutoAnhei4Task(BaseTask):
 
         print(f"当前任务主控模组:{skill_type}")
         self.combat_skill.init_config(skill_type)
+
+    def reset_combat_skill(self):
+        # 联袂模组有自己的冷却重置和重击延迟，不能用普通模组重建配置。
+        if self.active_combat is self.lmyy_combat:
+            self.lmyy_combat.reset()
+        else:
+            self.combat_skill.set_role_skill_config()
+
+    def combat_tick(self):
+        # 委托和梦魇迷境共用角色分发。
+        if self.active_combat is self.lmyy_combat:
+            return self.lmyy_combat.tick()
+        return self.combat_skill.combat()
 
     def init_level(self):
         # 初始化
@@ -67,8 +92,9 @@ class AutoAnhei4Task(BaseTask):
         self.combat_skill.set_role_skill_config_custom(skill_config)
         print(f"暗黑四执行配置：{self.anhei4_config_list}")
 
-    def rotate_view_to_middle_by_color(self, color_dict, color_name):
+    def rotate_view_to_middle_by_color(self, color_dict, color_name, behind=False):
         # 根据颜色旋转视角至中间
+        # 宝箱启用后方检测，其他图标保持原来的对准方式。
         start_time = self.time()  # 开始时间，超时则退出
         max_time = 60  # 最大超时时间
 
@@ -79,7 +105,7 @@ class AutoAnhei4Task(BaseTask):
             point = self.find_my_color(color_dict, color_name)
             if point:
                 res = self.position_is_left_or_right(point.x, point.y)
-                if (res == 1) or (res == 3):
+                if res == 1 or (res == 3 and not behind):
                     return True
                 if abs(point.x - self.center_x) > 100:
                     self.rotate_view_to_close_by_ori(res, rotate_x=100)
@@ -193,7 +219,7 @@ class AutoAnhei4Task(BaseTask):
             self.sleep(2)
 
         # 重置技能时间
-        self.combat_skill.set_role_skill_config()
+        self.reset_combat_skill()
 
         print("成功进入副本")
 
@@ -428,9 +454,60 @@ class AutoAnhei4Task(BaseTask):
         else:
             print("返回主界面失败")
 
+    def commbat_mymj(self):
+        # 梦魇迷境战斗
+        find_box = False    # 宝箱出现
+        while 1:
+            # 判断是否boss战斗结束
+            if self.find_my_color(anhei_color,"梦魇迷境-宝箱图标"):
+                # 校验
+                print("校验宝箱")
+                status_ = True
+                for i in range(3):
+                    if find_box:
+                        break
+                    res = self.find_my_color(anhei_color,"梦魇迷境-宝箱图标")
+                    if not res:
+                        status_ = False
+                        break
+                    self.sleep(0.1)
+                if status_:
+                    print("真宝箱")
+                    find_box = True
+                    self.rotate_view_to_middle_by_color(anhei_color,"梦魇迷境-宝箱图标", behind=True)
+                    for i in range(10):
+                        r = self.is_text_re_in_ocr(rect=self.interaction_text_rect["单行"],pattern="[打开宝箱消耗]+")
+                        if r:
+                            print("开启宝箱")
+                            for i in range(3):
+                                self.click(r[0].x, r[0].y,after_sleep=0.2)
+                            self.open_box += 1  # 开启宝箱次数+1
+                            break
+                    self.walk_to_w(walk_time=1000*2)
+                    self.sleep(0.5)
+                else:
+                    print("识别错误")
+
+            res = self.find_my_color(common_color, "副本退出-再次进行")
+            if res:
+                if self.is_text_re_in_ocr(rect=[659,623,1267,702], pattern="(再次进行|退出委托)"):
+                    print("战斗完成")
+                    self.sleep(1)
+                    return True
+
+            # 释放技能
+            if not find_box:
+                self.combat_tick()
+
+            self.sleep(0.1)
+
     def combat(self):
         # 战斗
         print("开始战斗")
+
+        # 判断是否梦魇迷境,boss战斗
+        if self.level.startswith("梦魇迷境"):
+            return self.commbat_mymj()
 
         start_time = self.time()
 
@@ -493,13 +570,16 @@ class AutoAnhei4Task(BaseTask):
                     return True
 
             # 释放技能
-            self.combat_skill.combat()
+            self.combat_tick()
 
             self.sleep(0.1)
 
     def refresh_log(self):
         # 刷新日志
-        text = f"当前任务：{self.task_name}  次数：{self.level_finish_count}/{self.level_max_count}  成功：{self.level_ok_count}  失败：{self.level_faile_count}"
+        if self.level.startswith("梦魇迷境"):
+            text = f"当前任务：{self.task_name}  次数：{self.level_finish_count}/{self.level_max_count}  成功：{self.level_ok_count}  失败：{self.level_faile_count}  宝箱：{self.open_box}"
+        else:
+            text = f"当前任务：{self.task_name}  次数：{self.level_finish_count}/{self.level_max_count}  成功：{self.level_ok_count}  失败：{self.level_faile_count}"
         self.logui.change_log_text(text)
 
     def get_level_type(self):
@@ -521,6 +601,7 @@ class AutoAnhei4Task(BaseTask):
         for item in self.anhei4_config_list:
             print(f"开始执行----{item}")
             self.set_skill_config(item)
+            self.open_box = 0  # 开启宝箱次数
             self.level = item["name"]
             self.level_max_count = int(item["num"])
 
