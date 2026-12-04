@@ -237,7 +237,7 @@ class AutoCJSXJTask(BaseTask):
     def go_to_activate_level_common(self):
         # 普通激活，不需要其他额外路线
         for i in range(20):
-            res = self.is_text_re_in_ocr(rect=self.interaction_text_rect["单行"],pattern="操作")
+            res = self.is_text_re_in_ocr(rect=self.interaction_text_rect["单行"],pattern="[操作]+")
             if res:
                 break
             res = self.rotate_view_to_middle_by_color(common_color,"任务黄色图标")
@@ -246,7 +246,7 @@ class AutoCJSXJTask(BaseTask):
             self.walk_to_w(300)
             self.sleep(0.5)
 
-        res = self.is_text_re_in_ocr(rect=self.interaction_text_rect["单行"],pattern="操作")
+        res = self.is_text_re_in_ocr(rect=self.interaction_text_rect["单行"],pattern="[操作]+")
         if not res:
             print("激活副本失败")
             return False

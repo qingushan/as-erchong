@@ -165,7 +165,9 @@ CloudRoleSkillUtil(CloudBaseAction)
 
 > 新增任务的固定改动点：① 写 `res/task/AutoXxxTask.py`（继承 BaseTask）② `AppGame.py` import + `task_mapping` 注册 ③ `form-options.js` 的 `TASK_TYPE_NAME_MAP`（及 CHECKBOX_FIELDS）④ `form.html` 加参数页签 + 任务下拉选项 ⑤ `color.py` 加该任务的找色字典 ⑥ 调试期在 `test1.py` 单跑。
 
-暗黑四梦魇迷境对准宝箱时启用 `behind=True` 后方检测：图标在正后方时继续转身，正前方才返回成功；其他图标保留原对准行为，方位判断沿用 `BaseGame.position_is_left_or_right`。
+暗黑四梦魇迷境确认 BOSS 消失或宝箱图标连续出现后，调用 `find_and_open_box(time_out=60)`：两次压低镜头，以屏幕中心为参考点，将宝箱图标方向归一化映射为摇杆100像素偏移，`walk_to_box(point, walk_time=1000)` 每次移动一秒。每次移动后重新找图标、检查开箱交互；图标丢失时沿上次识别方向继续走，重新识别后更新方向，首次识别前原地等待。出现交互后点击并停止移动，确认结算界面后才累计宝箱数量。找箱及等待结算共用60秒超时，超时返回失败交给原任务流程处理；找色范围由 `anhei_color` 配置。
+
+暗黑四的 `get_boss()` 通过顶部名称区域 OCR 识别 BOSS，命中正则后返回名称，未命中返回 `None`。梦魇迷境战斗开始6秒后，红色血条消失且连续两次未识别到 BOSS 名称时，转入找宝箱流程。例外：`梦魇迷境-典狱长` 跳过血条和 BOSS 名称检测，仅在宝箱图标通过连续识别校验后转入找宝箱流程。
 
 ## 七、找色/识别资产（res/assets/color.py）
 

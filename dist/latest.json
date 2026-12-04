@@ -1,11 +1,11 @@
 {
   "schema": 1,
-  "release_id": "v2.0.0.25-5982554c25f7",
-  "app_version": "2.0.0.25",
-  "created_at": "2026-12-01T15:32:09+00:00",
+  "release_id": "v2.0.0.27-191dc872e642",
+  "app_version": "2.0.0.27",
+  "created_at": "2026-12-04T15:15:24+00:00",
   "package": {
-    "path": "dist/releases/erchong-runtime-v2.0.0.25-5982554c25f7.zip",
-    "sha256": "5982554c25f7a1d05a33f328f1cff13495a140a5fc27d3b5803afb5d532ed3e2",
-    "size": 719588
+    "path": "dist/releases/erchong-runtime-v2.0.0.27-191dc872e642.zip",
+    "sha256": "191dc872e64286e22d2c1a76985de81eb5381c4f610a8cd232265fc4c408a9bb",
+    "size": 723384
   }
 }

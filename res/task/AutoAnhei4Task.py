@@ -4,6 +4,8 @@ from ...res.combat.local.LMYYCombatController import LMYYCombatController
 from ...res.assets.color import *
 
 import json
+import math
+import re
 
 
 class AutoAnhei4Task(BaseTask):
@@ -214,7 +216,7 @@ class AutoAnhei4Task(BaseTask):
                 self.click_until_color(common_color, "角色血条-绿色", 812,660, out_time=60)
 
         if self.level.startswith("梦魇迷境"):
-            self.sleep(1)
+            self.sleep(0.5)
         else:
             self.sleep(2)
 
@@ -442,6 +444,14 @@ class AutoAnhei4Task(BaseTask):
 
             self.click_until_ocr(x=44, y=32, rect=[82, 13, 155, 64], pattern="活动")
             self.sleep(1)
+        elif self.level.startswith("梦魇迷境"):
+            res = self.find_my_color(common_color, "副本退出-再次进行")
+            if res:
+                self.click_color_to_color(common_color, "副本退出-再次进行", common_color, "左上角红色退出", x=1113,y=663, out_time=60)
+                self.sleep(1)
+
+            self.click_until_ocr(x=44, y=32, rect=[82, 13, 155, 64], pattern="活动")
+            self.sleep(1)
         self.click_until_ocr(x=44, y=32, rect=[119, 277, 344, 385], pattern="商店")
         self.sleep(1)
 
@@ -454,39 +464,134 @@ class AutoAnhei4Task(BaseTask):
         else:
             print("返回主界面失败")
 
+    def get_boss(self):
+        """识别当前 BOSS，命中时更新 now_boss 并返回 True，否则返回 False。"""
+        now_boss = None
+        results = self.ocr(rect=[411, 10, 869, 71])
+        text = "".join("".join(result.text.split()) for result in (results or []))
+        boss_names = (
+            (r"(雪国|野兽)", "雪国的野兽"),
+            (r"(炼火|典狱长)", "炼火的典狱长"),
+            (r"历战者", "历战者"),
+            (r"审判官", "蒙恩的审判官"),
+            (r"(欺惑者|哈洛吉)", "欺惑者哈洛吉"),
+            (r"西比尔", "西比尔"),
+            (r"巨噬者", "巨噬者"),
+            (r"苦修士", "蒙恩的苦修士"),
+            (r"生者", "蜕生者"),
+            (r"羽化", "羽化者"),
+            (r"[兔妈妈]+", "兔妈妈"),
+            (r"[神秘]+", "神秘怪物"),
+        )
+        for keyword, boss_name in boss_names:
+            if re.compile(keyword).search(text):
+                print(f"当前BOSS：{boss_name}")
+                return boss_name
+        return now_boss
+
+    def walk_to_box(self, point, walk_time=1000):
+        """将屏幕中心到宝箱图标的方向映射到摇杆，移动后由调用方重新定位。"""
+        dx = point.x - self.center_x
+        dy = point.y - self.center_y
+        distance = math.hypot(dx, dy)
+        if distance < 1:
+            return False
+
+        # 只改变摇杆方向，保持俯视镜头不转动；沿用 walk_to_w 的100像素推杆距离。
+        target_x = round(self.walk_button_center_x + dx / distance * 100)
+        target_y = round(self.walk_button_center_y + dy / distance * 100)
+        self.slide(
+            self.walk_button_center_x, self.walk_button_center_y,
+            target_x, target_y, dur=walk_time,
+        )
+        return True
+
+    def find_and_open_box(self, time_out=60):
+        """俯视寻找宝箱，每次定向移动一秒；确认进入结算后才返回成功。"""
+        self.rotate_view_to_down(400, after_sleep=0.5)
+        self.rotate_view_to_down(400, after_sleep=0.5)
+
+        start_time = self.time()
+        clicked_box = False
+        last_point = None
+        while self.time() - start_time < time_out:
+            # 开箱后等待结算，不再执行移动；避免一次开箱重复计数。
+            if self.find_my_color(common_color, "副本退出-再次进行"):
+                if self.is_text_re_in_ocr(rect=[659, 623, 1267, 702], pattern="(再次进行|退出委托)"):
+                    if clicked_box:
+                        self.open_box += 1
+                        self.refresh_log()
+                    print("宝箱流程完成")
+                    return True
+
+            # 每步移动前优先检查交互，已经能够开箱时不再推杆。
+            interaction = self.is_text_re_in_ocr(rect=self.interaction_text_rect["单行"],pattern="(打开宝箱|开启宝箱|消耗)")
+            if interaction:
+                print("开启宝箱")
+                for i in range(3):
+                    self.click(777, 356, after_sleep=0.2)
+                clicked_box = True
+                self.sleep(0.5)
+                continue
+
+            if clicked_box:
+                self.sleep(0.3)
+                continue
+
+            # 每轮更新方向；图标丢失时沿上次方向继续走，首次识别前原地等待。
+            point = self.find_my_color(anhei_color, "梦魇迷境-宝箱图标")
+            if point:
+                last_point = point
+            if last_point is not None:
+                self.walk_to_box(last_point, walk_time=1000)
+            self.sleep(0.3)
+
+        print("寻找宝箱或等待开箱结算超时")
+        return False
+
     def commbat_mymj(self):
         # 梦魇迷境战斗
+
+        end_combat = False  # 战斗结束，识别不到BOSS|宝箱出现
         find_box = False    # 宝箱出现
+        start_time = self.time()
         while 1:
-            # 判断是否boss战斗结束
-            if self.find_my_color(anhei_color,"梦魇迷境-宝箱图标"):
-                # 校验
-                print("校验宝箱")
-                status_ = True
-                for i in range(3):
-                    if find_box:
-                        break
-                    res = self.find_my_color(anhei_color,"梦魇迷境-宝箱图标")
-                    if not res:
-                        status_ = False
-                        break
-                    self.sleep(0.1)
-                if status_:
-                    print("真宝箱")
-                    find_box = True
-                    self.rotate_view_to_middle_by_color(anhei_color,"梦魇迷境-宝箱图标", behind=True)
-                    for i in range(10):
-                        r = self.is_text_re_in_ocr(rect=self.interaction_text_rect["单行"],pattern="[打开宝箱消耗]+")
-                        if r:
-                            print("开启宝箱")
-                            for i in range(3):
-                                self.click(r[0].x, r[0].y,after_sleep=0.2)
-                            self.open_box += 1  # 开启宝箱次数+1
+            # 典狱长只通过宝箱图标判断结束，跳过血条及 BOSS 名称检测。
+            if (self.level != "梦魇迷境-典狱长" and self.time()-start_time > 6 and not end_combat):
+                if not self.find_my_color(anhei_color,"BOSS-红色血条"):
+                    # 血条不见，识别BOSS是否还在
+                    now_boss = None
+                    for i in range(2):
+                        now_boss = self.get_boss()
+                        if now_boss:
                             break
-                    self.walk_to_w(walk_time=1000*2)
-                    self.sleep(0.5)
-                else:
-                    print("识别错误")
+                        self.sleep(0.1)
+
+                    if not now_boss:
+                        print("识别不到boss，boss站结束")
+                        end_combat = True
+
+            if not end_combat and not find_box:
+                if self.find_my_color(anhei_color,"梦魇迷境-宝箱图标"):
+                    # 校验
+                    print("校验宝箱")
+                    status_ = True
+                    for i in range(3):
+                        if find_box:
+                            break
+                        res = self.find_my_color(anhei_color,"梦魇迷境-宝箱图标")
+                        if not res:
+                            status_ = False
+                            break
+                        self.sleep(0.1)
+                    if status_:
+                        print("真宝箱")
+                        find_box = True
+                    else:
+                        print("识别错误")
+
+            if end_combat or find_box:
+                return self.find_and_open_box()
 
             res = self.find_my_color(common_color, "副本退出-再次进行")
             if res:
@@ -496,7 +601,9 @@ class AutoAnhei4Task(BaseTask):
                     return True
 
             # 释放技能
-            if not find_box:
+            if find_box or end_combat:
+                pass
+            else:
                 self.combat_tick()
 
             self.sleep(0.1)
@@ -540,12 +647,12 @@ class AutoAnhei4Task(BaseTask):
                     self.now_level_boci += 1
 
                     # 整点密函插队时先退出当前副本
-                    # if self.uiconfig['refresh_time_is_execute_mihan'] == 'on':
-                    #     res = self.is_refresh_time_execute_mihan()
-                    #     if res:
-                    #         self.click_color_to_color(common_color, "波次结束界面", common_color, "副本退出-再次进行",x=359, y=520, out_time=60)
-                    #         self.sleep(3)
-                    #         return True
+                    if self.uiconfig['refresh_time_is_execute_mihan'] == 'on':
+                        res = self.is_refresh_time_execute_mihan()
+                        if res:
+                            self.click_color_to_color(common_color, "波次结束界面", common_color, "副本退出-再次进行",x=359, y=520, out_time=60)
+                            self.sleep(3)
+                            return True
 
                     if now_boci >= self.level_boci:
                         self.await_until_ocr(rect=[323, 501, 454, 546], pattern="离")
@@ -631,12 +738,12 @@ class AutoAnhei4Task(BaseTask):
                     self.level_exit()
                     break
 
-                # # 判断是否需要整点去执行密函
-                # if self.uiconfig['refresh_time_is_execute_mihan'] == 'on':
-                #     res = self.is_refresh_time_execute_mihan()
-                #     if res:
-                #         self.level_exit()
-                #         return True
+                # 判断是否需要整点去执行密函
+                if self.uiconfig['refresh_time_is_execute_mihan'] == 'on':
+                    res = self.is_refresh_time_execute_mihan()
+                    if res:
+                        self.level_exit()
+                        return True
 
                 self.go_in_level()
 

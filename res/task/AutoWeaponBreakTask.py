@@ -464,7 +464,7 @@ class AutoWeaponBreakTask(BaseTask):
 
         res = None
         for i in range(5):
-            res = self.is_text_re_in_ocr(rect=self.interaction_text_rect["单行"], pattern="引信")
+            res = self.is_text_re_in_ocr(rect=self.interaction_text_rect["单行"], pattern="[暴露引信]+")
             if res:
                 break
             self.rotate_view_to_middle_by_color(common_color, "任务黄色图标")
