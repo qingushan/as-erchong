@@ -155,6 +155,15 @@ class CombatSkillController:
                 "skill_e_last_time": 0, "skill_z_max_time": 10,
                 "skill_z_last_time": 0, "skill_z_max_count": 1,
             }
+        elif self.skill_type == "8-1":
+            # 芙洛拉普通
+            self.skill_config = {
+                "skill_q_max_time": 99999, "skill_q_last_time": 0,
+                "skill_click_max_count": 1,
+                "skill_click_last_time": self.time() - 6,"skill_click_max_time": 1,
+                "skill_z_max_time": 10, "skill_z_last_time": 0,
+                "skill_z_max_count": 1,
+            }
         elif self.skill_type == "8-2":
             self.skill_config = {
                 "skill_q_max_time": 99999, "skill_q_last_time": 0,
@@ -220,6 +229,7 @@ class CombatSkillController:
             "5-2": self.combat_skill_5_2,
             "6-2": self.combat_skill_6_2,
             "7-1": self.combat_skill_7_1,
+            "8-1": self.combat_skill_8_1,
             "8-2": self.combat_skill_8_2,
             "8-2-2": self.combat_skill_8_2_2,
             "9-1": self.combat_skill_9_1,
@@ -336,6 +346,15 @@ class CombatSkillController:
             self.skill_e(after_sleep=0.3)
             self.combat_left_click()
             self.skill_config["skill_e_last_time"] = self.time()
+        self._cast_z()
+
+    def combat_skill_8_1(self):
+        """芙洛拉普通副本连招。"""
+        self._cast("skill_q", self.skill_q, after_sleep=3)
+        self._cast(
+            "skill_click",
+            lambda after_sleep=0: self.combat_left_click(dur=500),
+        )
         self._cast_z()
 
     def combat_skill_8_2(self):

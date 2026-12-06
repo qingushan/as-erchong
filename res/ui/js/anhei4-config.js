@@ -5,7 +5,7 @@
  */
 var anhei4ConfigList = [];
 var ANHEI4_TASK_NAMES = ['委托-探险', '委托-扼守', '委托-驱离', '委托-避险', '梦魇迷境-西比尔',
-    '梦魇迷境-神秘怪物', '梦魇迷境-羽化者', '梦魇迷境-雪国的野兽', '梦魇迷境-典狱长', '梦魇迷境-兔妈妈'];
+    '梦魇迷境-神秘怪物', '梦魇迷境-羽化者', '梦魇迷境-雪国的野兽', '梦魇迷境-典狱长', '梦魇迷境-兔妈妈', '螺旋迷境'];
 
 function getAnhei4RoleName(value) {
     for (var i = 0; i < ANHEI4_ROLE_OPTIONS.length; i++) {

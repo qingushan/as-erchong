@@ -1,0 +1,398 @@
+{
+  "rear": [
+    {
+      "label": "rear_00_baseline",
+      "heading": 180.1819997393823,
+      "desired": 179.30972280213493,
+      "error": -0.8722769372473635,
+      "fan_samples": 76,
+      "spread": 0.9166102314726178,
+      "target": [
+        82.5,
+        113.5
+      ],
+      "target_pixels": 41.503011938894275,
+      "stage": [
+        "(五)前往下ー区域"
+      ]
+    },
+    {
+      "label": "rear_01_yaw_500",
+      "heading": null,
+      "desired": 179.30972280213493,
+      "error": null,
+      "fan_samples": 3,
+      "spread": null,
+      "target": [
+        82.5,
+        113.5
+      ],
+      "target_pixels": 41.503011938894275,
+      "stage": [
+        "(瓦)前往下ー区域"
+      ]
+    },
+    {
+      "label": "rear_02_pitch_up",
+      "heading": null,
+      "desired": 179.30972280213493,
+      "error": null,
+      "fan_samples": 1,
+      "spread": null,
+      "target": [
+        82.5,
+        113.5
+      ],
+      "target_pixels": 41.503011938894275,
+      "stage": [
+        "()前往下一区域"
+      ]
+    },
+    {
+      "label": "rear_03_pitch_return",
+      "heading": null,
+      "desired": 179.30972280213493,
+      "error": null,
+      "fan_samples": 1,
+      "spread": null,
+      "target": [
+        82.5,
+        113.5
+      ],
+      "target_pixels": 41.503011938894275,
+      "stage": [
+        "(瓦)前往下ー区域"
+      ]
+    },
+    {
+      "label": "rear_align_00",
+      "heading": null,
+      "desired": 179.30972280213493,
+      "error": null,
+      "fan_samples": 1,
+      "spread": null,
+      "target": [
+        82.5,
+        113.5
+      ],
+      "target_pixels": 41.503011938894275,
+      "stage": [
+        "(五)前往下ー区域"
+      ]
+    }
+  ],
+  "recovery": [
+    {
+      "label": "recover_00",
+      "heading": null,
+      "desired": 179.30972280213493,
+      "error": null,
+      "fan_samples": 1,
+      "spread": null,
+      "target": [
+        82.5,
+        113.5
+      ],
+      "target_pixels": 41.503011938894275,
+      "stage": [
+        "(五)前往下ー区域"
+      ]
+    },
+    {
+      "label": "recover_01",
+      "heading": 357.7716859616694,
+      "desired": 179.30972280213493,
+      "error": -178.46196315953446,
+      "fan_samples": 22,
+      "spread": 0.8375520216263321,
+      "target": [
+        82.5,
+        113.5
+      ],
+      "target_pixels": 41.503011938894275,
+      "stage": [
+        "0) 前往下一区域"
+      ]
+    },
+    {
+      "label": "recover_02",
+      "heading": null,
+      "desired": 179.30972280213493,
+      "error": null,
+      "fan_samples": 3,
+      "spread": null,
+      "target": [
+        82.5,
+        113.5
+      ],
+      "target_pixels": 41.503011938894275,
+      "stage": [
+        "(五)前往下ー区域"
+      ]
+    },
+    {
+      "label": "recover_03",
+      "heading": null,
+      "desired": 179.30972280213493,
+      "error": null,
+      "fan_samples": 15,
+      "spread": null,
+      "target": [
+        82.5,
+        113.5
+      ],
+      "target_pixels": 41.503011938894275,
+      "stage": [
+        "0)前往下一区域"
+      ]
+    },
+    {
+      "label": "recover_04",
+      "heading": null,
+      "desired": 179.30972280213493,
+      "error": null,
+      "fan_samples": 1,
+      "spread": null,
+      "target": [
+        82.5,
+        113.5
+      ],
+      "target_pixels": 41.503011938894275,
+      "stage": [
+        "(五)前往下ー区域"
+      ]
+    },
+    {
+      "label": "recover_05",
+      "heading": null,
+      "desired": 179.30972280213493,
+      "error": null,
+      "fan_samples": 9,
+      "spread": null,
+      "target": [
+        82.5,
+        113.5
+      ],
+      "target_pixels": 41.503011938894275,
+      "stage": [
+        "(五)前往下一区域"
+      ]
+    },
+    {
+      "label": "recover_06",
+      "heading": 91.67079912670681,
+      "desired": 179.30972280213493,
+      "error": 87.63892367542815,
+      "fan_samples": 76,
+      "spread": 0.9227245209119787,
+      "target": [
+        82.5,
+        113.5
+      ],
+      "target_pixels": 41.503011938894275,
+      "stage": [
+        "(瓦)前往下ー区域,"
+      ]
+    },
+    {
+      "label": "recover_07",
+      "heading": 124,
+      "desired": 179.30972280213493,
+      "error": 55.30972280213493,
+      "fan_samples": 79,
+      "spread": 0.9226597477304694,
+      "target": [
+        82.5,
+        113.5
+      ],
+      "target_pixels": 41.503011938894275,
+      "stage": [
+        "n) 前往下一区域"
+      ]
+    },
+    {
+      "label": "recover_08",
+      "heading": 156.2394662316329,
+      "desired": 180.69027719786507,
+      "error": 24.450810966232183,
+      "fan_samples": 78,
+      "spread": 0.9186045809045993,
+      "target": [
+        82.5,
+        112.5
+      ],
+      "target_pixels": 41.503011938894275,
+      "stage": [
+        "(瓦)前往下一区域"
+      ]
+    },
+    {
+      "label": "recover_09",
+      "heading": 180.1819997393823,
+      "desired": 179.30972280213493,
+      "error": -0.8722769372473635,
+      "fan_samples": 76,
+      "spread": 0.9166102314726178,
+      "target": [
+        82.5,
+        113.5
+      ],
+      "target_pixels": 41.503011938894275,
+      "stage": [
+        "(瓦)前往下ー区域"
+      ]
+    },
+    {
+      "label": "approach_00",
+      "heading": 180.1819997393823,
+      "desired": 179.30972280213493,
+      "error": -0.8722769372473635,
+      "fan_samples": 76,
+      "spread": 0.9166102314726178,
+      "target": [
+        82.5,
+        113.5
+      ],
+      "target_pixels": 41.503011938894275,
+      "stage": [
+        "(五)前往下ー区域"
+      ]
+    },
+    {
+      "label": "approach_01",
+      "heading": 181,
+      "desired": 179.20427644726072,
+      "error": -1.7957235527392754,
+      "fan_samples": 75,
+      "spread": 0.9301307552077297,
+      "target": [
+        88,
+        113.5
+      ],
+      "target_pixels": 36.003472054789384,
+      "stage": [
+        "(瓦)前往下一区域"
+      ]
+    },
+    {
+      "label": "approach_02",
+      "heading": 181.29581388657672,
+      "desired": 179.10482628978895,
+      "error": -2.190987596787778,
+      "fan_samples": 66,
+      "spread": 0.9208368094299363,
+      "target": [
+        92,
+        113.5
+      ],
+      "target_pixels": 32.00390601161052,
+      "stage": [
+        "(五)前往下一区域"
+      ]
+    },
+    {
+      "label": "approach_03",
+      "heading": 183.02518832185586,
+      "desired": 181.06091169026422,
+      "error": -1.9642766315916447,
+      "fan_samples": 49,
+      "spread": 0.8946997745365611,
+      "target": [
+        97,
+        112.5
+      ],
+      "target_pixels": 27.004629232781557,
+      "stage": [
+        "i)前往下一区域"
+      ]
+    },
+    {
+      "label": "approach_04",
+      "heading": 182.64667969859815,
+      "desired": 178.75463573323165,
+      "error": -3.892043965366497,
+      "fan_samples": 47,
+      "spread": 0.8953406661644825,
+      "target": [
+        101,
+        113.5
+      ],
+      "target_pixels": 23.005434140654685,
+      "stage": [
+        "(五)前往下一区域"
+      ]
+    },
+    {
+      "label": "approach_05",
+      "heading": 181.62537894153516,
+      "desired": 176.98721249581666,
+      "error": -4.638166445718497,
+      "fan_samples": 61,
+      "spread": 0.9149352094701072,
+      "target": [
+        105,
+        114
+      ],
+      "target_pixels": 19.026297590440446,
+      "stage": [
+        "(五)前往下ー区域"
+      ]
+    },
+    {
+      "label": "approach_06",
+      "heading": 181.49999999999997,
+      "desired": 178.09084756700364,
+      "error": -3.4091524329963363,
+      "fan_samples": 76,
+      "spread": 0.9282961018577641,
+      "target": [
+        109,
+        113.5
+      ],
+      "target_pixels": 15.008331019803634,
+      "stage": [
+        "() 前往下一区域"
+      ]
+    },
+    {
+      "label": "approach_07",
+      "heading": 181,
+      "desired": null,
+      "error": null,
+      "fan_samples": 75,
+      "spread": 0.9301307552077297,
+      "target": null,
+      "target_pixels": null,
+      "stage": [
+        "(瓦)前往下一区域"
+      ]
+    },
+    {
+      "label": "approach_final",
+      "heading": 181,
+      "desired": null,
+      "error": null,
+      "fan_samples": 75,
+      "spread": 0.9301307552077297,
+      "target": null,
+      "target_pixels": null,
+      "stage": [
+        "(五)前往下一区域"
+      ]
+    }
+  ],
+  "near": [
+    {
+      "step": 0,
+      "stage": [
+        "前往下一区域"
+      ]
+    },
+    {
+      "step": 1,
+      "stage": [
+        "(i) 解锁下一区域进度0.0%"
+      ]
+    }
+  ]
+}
