@@ -162,7 +162,7 @@ class CombatSkillController:
             self.skill_config = {
                 "skill_q_max_time": 99999, "skill_q_last_time": 0,
                 "skill_click_max_count": 1,
-                "skill_click_last_time": self.time() - 6,"skill_click_max_time": 1,
+                "skill_click_last_time": self.time() - 10,"skill_click_max_time": 1.5,
                 "skill_z_max_time": 10, "skill_z_last_time": 0,
                 "skill_z_max_count": 1,
             }
@@ -352,7 +352,7 @@ class CombatSkillController:
 
     def combat_skill_8_1(self):
         """芙洛拉普通副本连招。"""
-        self._cast("skill_q", self.skill_q, after_sleep=3)
+        self._cast("skill_q", self.skill_q, after_sleep=14)
         self._cast(
             "skill_click",
             lambda after_sleep=0: self.combat_left_click(dur=500),

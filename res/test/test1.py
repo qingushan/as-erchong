@@ -135,6 +135,7 @@ def test11(uiconfig):
     lxmj_config = dict(lxmj_config, role="8")
     task.set_skill_config(lxmj_config)
     task.commbat_lxmj()
+    exit()
     # map_label = task.find_my_color(common_color, "任务黄色图标")
     # if map_label:
     #     dis = task.get_next_map_dis(map_label)

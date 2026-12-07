@@ -30,22 +30,6 @@ class AutoAnhei4Task(BaseTask):
         self.now_level_boci = 1  # 当前波次,默认1
 
         self.open_box = 0  # 开启宝箱次数
-        # 螺旋迷境寻路状态。坐标/滑动幅度以1280×720为基准，移动时长单位为毫秒，冷却单位为秒。
-        self.lxmj_distance = None  # 最近一次距离读数（米）；None表示本次未读到，不能当成0米。
-        self.lxmj_distance_checked_at = None  # 最近一次OCR完成时间；普通寻路最多每2秒读取一次。
-        self.lxmj_progress_samples = []  # 新鲜有效读数列表[(时间, 米数)]，用于判断距离是否长期不变。
-        self.lxmj_last_escape_at = None  # 上次侧向试飞完成时间；8秒内不再次触发卡墙脱困。
-        self.lxmj_marker_missing_count = 0  # 连续找不到图标的次数，找回或向右搜索后清零。
-        self.lxmj_last_overhead_at = None  # 最近切俯视角时间，避免丢图标时每轮都压镜头。
-        self.lxmj_last_search_turn_at = None  # 最近向右搜索时间；独立于俯视恢复的2秒冷却。
-        self.lxmj_escape_side = None  # 上次脱困方向left/right；同一转场再次卡住时换侧。
-        self.lxmj_forward_escape_tried = False  # 本段无进展时是否已直向抬头长飞；先越台阶，再考虑侧飞。
-        self.lxmj_navigation_failed = False  # 纠偏超限后置True，由外层返回失败并交回任务退出流程。
-        self.lxmj_alignment = None  # 本次跨轮纠偏状态字典；已对准、新转场或试飞后清空。
-        self.lxmj_q_state = None  # 独立于技能冷却，首次使用时从持久化状态恢复。
-        self.lxmj_q_unknown_logged = False
-        self.lxmj_in_navigation = False
-        self.lxmj_combat_confirmed = False
 
         self.anhei4_config_list = []  # 需要执行的任务
         self.level = '委托-探险'  # 当前任务
@@ -98,63 +82,13 @@ class AutoAnhei4Task(BaseTask):
             self.combat_skill.set_role_skill_config()
 
     def combat_tick(self):
-        if self.level == "螺旋迷境" and self.active_combat.skill_type == "8-1":
-            if not self.find_my_color(common_color, "角色血条-绿色"):
-                return False
-            if self.lxmj_in_navigation or not self.lxmj_combat_confirmed:
-                if not (self.is_text_re_in_ocr(rect=[144, 141, 410, 218], pattern="解锁")
-                        or self.get_boss()):
-                    return False
-            self.lxmj_in_navigation = False
-            self.lxmj_combat_confirmed = True
+        # if self.level == "螺旋迷境" and self.active_combat.skill_type == "8-1":
+        #     if not self.find_my_color(common_color, "角色血条-绿色"):
+        #         return False
         # 各类暗黑四战斗共用的单轮动作入口：普通模组调用combat()，联袂模组调用tick()。
         if self.active_combat is self.lmyy_combat:
             return self.lmyy_combat.tick()
         return self.combat_skill.combat()
-
-    def begin_lxmj_run(self):
-        """仅在确认进入新副本后调用；同一副本的重置/传送/热重启不得清零。"""
-        state = {"run_id": str(self.time()), "opened": False}
-        KeyValue.save("anhei4_lxmj_q_state", json.dumps(state))
-        self.lxmj_q_state = state
-        self.lxmj_q_unknown_logged = False
-        self.lxmj_in_navigation = False
-        self.lxmj_combat_confirmed = False
-        print("LXMJ_Q_NEW_RUN", state["run_id"])
-
-    def skill_q(self, after_sleep=1):
-        if self.level != "螺旋迷境" or self.active_combat.skill_type != "8-1":
-            return super().skill_q(after_sleep=after_sleep)
-
-        if self.lxmj_q_state is None:
-            try:
-                raw = KeyValue.get("anhei4_lxmj_q_state", "{}")
-                state = json.loads(raw) if isinstance(raw, str) else raw
-                self.lxmj_q_state = state if isinstance(state, dict) else {}
-            except Exception:
-                self.lxmj_q_state = {}
-        state = self.lxmj_q_state
-        if not state.get("run_id") or type(state.get("opened")) is not bool:
-            if not self.lxmj_q_unknown_logged:
-                print("螺旋迷境Q状态未知，保留当前技能状态；确认进入新副本后才开启Q")
-                self.lxmj_q_unknown_logged = True
-            return False
-        if state["opened"]:
-            return False
-
-        # OCR漏读转场或加载时不能盲按Q，先确认副本HUD与实际战斗阶段。
-        if not self.find_my_color(common_color, "角色血条-绿色"):
-            return False
-        if not (self.is_text_re_in_ocr(rect=[144, 141, 410, 218], pattern="解锁")
-                or self.get_boss()):
-            return False
-
-        # 按键前先保存，强停/重启发生在点击附近也不补按，避免取消持续技能。
-        state["opened"] = True
-        KeyValue.save("anhei4_lxmj_q_state", json.dumps(state))
-        print("LXMJ_Q_OPEN_ONCE", state["run_id"])
-        super().skill_q(after_sleep=after_sleep)
-        return True
 
     def init_level(self):
         # 初始化
@@ -277,40 +211,6 @@ class AutoAnhei4Task(BaseTask):
 
         self.sleep(1)
 
-    def is_lxmj_selection(self):
-        # 局部小字实测会读成“开始採素”，只在漏读时用全屏上下文复核。
-        local = self.ocr(rect=[976, 600, 1275, 671]) or []
-        full = self.ocr(rect=[0, 0, 1280, 720]) or []
-        texts = [item.text for item in local + full]
-        if any(re.search(r"开始.{0,2}(探索|採索|採素)", text) for text in texts):
-            return True
-        # 奖励背包提示会盖住“开始探索”，用同屏的100层选择页锚点确认。
-        combined = " ".join(texts)
-        return ("第100层" in combined and "挑战详信" in combined
-                and "清理临时背包" in combined and "无法获取同类奖励" in combined)
-
-    def enter_lxmj_from(self, x, y):
-        started = self.time()
-        clicked_at = 0
-        stable = 0
-        while self.time() - started < 60:
-            hud = self.find_my_color(common_color, "角色血条-绿色")
-            stable = stable + 1 if hud else 0
-            if stable >= 2:
-                return True
-            if hud:
-                self.sleep(0.3)
-                continue
-            if self.is_text_re_in_ocr(rect=[300, 300, 1000, 405], pattern="(无法获取部分奖励|临时背包)"):
-                print("临时背包奖励提醒，继续挑战；保留已有物品")
-                self.click(794, 437, after_sleep=0.5)
-                clicked_at = self.time()
-            elif self.time() - clicked_at >= 3:
-                self.click(x, y, after_sleep=0.5)
-                clicked_at = self.time()
-            self.sleep(0.3)
-        return False
-
     def go_in_level(self):
         # 进入副本
         self.now_level_boci = 1
@@ -330,22 +230,15 @@ class AutoAnhei4Task(BaseTask):
                 print("继续挑战")
                 self.click_until_color(common_color, "角色血条-绿色", 812, 660, out_time=60)
         elif self.level == "螺旋迷境":
-            entered = False
-            if self.is_lxmj_selection():
+            if self.is_text_re_in_ocr(rect=[975,601,1269,672], pattern="[开始探索]+"):
                 print("开始挑战")
-                entered = self.enter_lxmj_from(1119, 635)
-            elif self.is_text_re_in_ocr(rect=[650, 595, 1050, 699], pattern="(再次挑战|再次进行)"):
-                print("继续挑战")
-                entered = self.enter_lxmj_from(794, 632)
-            elif self.get_lxmj_result() is True:
-                print("重开当前层")
-                entered = self.enter_lxmj_from(300, 632)
-            elif self.is_text_re_in_ocr(rect=[300, 300, 1000, 405], pattern="(无法获取部分奖励|临时背包)"):
-                entered = self.enter_lxmj_from(794, 437)
-            if not entered:
-                print("未确认进入新螺旋迷境，保留Q状态")
-                return False
-            self.begin_lxmj_run()
+                self.click_until_color(common_color, "角色血条-绿色", 1118,635, out_time=60)
+            elif self.is_text_re_in_ocr(rect=[112,577,1195,701], pattern="[前往]+"):
+                print("挑战成功，继续挑战")
+                self.click_until_color(common_color, "角色血条-绿色", 300,630, out_time=60)
+            elif self.is_text_re_in_ocr(rect=[112,577,1195,701], pattern="[再次挑战]+"):
+                print("挑战失败，继续挑战")
+                self.click_until_color(common_color, "角色血条-绿色", 791,632, out_time=60)
 
         if self.level.startswith("梦魇迷境"):
             self.sleep(0.5)
@@ -374,8 +267,6 @@ class AutoAnhei4Task(BaseTask):
             self.action_jump_fly()
             return True
         elif self.level_type == '螺旋迷境':
-            self.action_jump_fly(after_sleep=1.5)
-            self.action_jump_fly(after_sleep=1)
             return True
 
         return False
@@ -764,100 +655,45 @@ class AutoAnhei4Task(BaseTask):
 
             self.sleep(0.1)
 
-    def find_lxmj_marker(self):
-        # 螺旋迷境金色立柱的纹理会命中通用的六点黄色取色，导致镜头追着柱子转。
-        # 实拍图标的黄色菱形约24×24、面积287像素；模板匹配受亮暗背景/光效影响会漏读。
-        # 因此先提取亮黄色连通区域，再检查尺寸、面积比例和四个顶点是否组成菱形。
-        # 本地图为自绘画布，控件树没有任务图标，故使用找图；不改其他任务的通用取色。
-        # 轮廓与中心黄色特征共用一张截图，避免动画移动造成两步来自不同帧。
-        bitmap = capture()
-        image = bitmap_to_cvimage(bitmap)
-        if image is None:
-            return None
-        left, top, right, bottom = 197, 90, 1195, 651
-        blue, green, red = cv2.split(image[top:bottom, left:right])
-        mask = ((red >= 210) & (green >= 180) & (blue <= 240)
-                & (green.astype("int16") - blue >= 18)).astype("uint8") * 255
-        contours = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)[-2]
-        candidates = []
-        for contour in contours:
-            x, y, width, height = cv2.boundingRect(contour)
-            area = cv2.contourArea(contour)
-            if not (18 <= width <= 32 and 18 <= height <= 32
-                    and 0.8 <= width / float(height) <= 1.2
-                    and 0.3 <= area / (width * height) <= 0.7):
-                continue
-            vertices = cv2.approxPolyDP(contour, 0.04 * cv2.arcLength(contour, True), True)
-            if len(vertices) != 4:
-                continue
-            cx, cy = x + (width - 1) / 2.0, y + (height - 1) / 2.0
-            # 菱形四角应分别靠近包围框的上、下、左、右中点；排除方块和柱子不规则纹理。
-            tips = [(cx, y), (cx, y + height - 1), (x, cy), (x + width - 1, cy)]
-            error = sum(min(abs(float(px) - tx) + abs(float(py) - ty) for tx, ty in tips)
-                        for px, py in vertices[:, 0, :])
-            if error <= 12:
-                candidates.append((error, round(cx + left), round(cy + top)))
-        for _, x, y in sorted(candidates):
-            color = common_color["任务黄色图标"]
-            yellow = FindColors.find(color["colors"], rect=[x - 5, y - 5, x + 5, y + 5],
-                                     diff=color["diff"], space=1, image=bitmap)
-            if yellow:
-                return SimpleNamespace(x=x, y=y)
-        return None
+    def read_next_map_dis(self, max_regions=2):
+        """用MLKit读取当前任务图标下方距离，返回整数米数；未识别到返回None。
 
-    def read_next_map_dis(self, map_label, max_regions=2):
-        # 只读距离，不转镜头、不移动。map_label必须来自当前画面，返回int米数或None。
-        # max_regions=1用于正式寻路以减少OCR次数；默认2允许小区域失败后扩大范围重试。
-        # 裁剪范围跟随图标，每个元组为(横向半宽, 顶部向下偏移, 底部向下偏移)。
-        # 文字在图标下方，因此优先排除图标本体；区域还需裁到屏幕边界内。
-        x, y = map_label.x, map_label.y
-        fallback_rect = None  # 保留当前图标区域，主引擎失败后换MLKit复核。
-        large_distance = None  # 真机曾把百米目标读成403米；大读数必须由另一引擎交叉确认。
-        for half_width, top_offset, bottom_offset in [(50, 10, 55), (70, 5, 70)][:max_regions]:
-            label_rect = [max(0, x - half_width), max(0, y + top_offset),
-                          min(self.screen_width, x + half_width), min(self.screen_height, y + bottom_offset)]
-            if label_rect[0] >= label_rect[2] or label_rect[1] >= label_rect[3]:
+        map_label为当前截图的图标坐标（含x/y）。最多识别两个裁剪区域，
+        不转镜头、不移动、不复用旧距离；超过200米需扩大区域重读一致才接受。
+        """
+        map_label = self.await_until_color(common_color, "任务黄色图标")
+        if map_label is None:
+            return None
+        x, y = round(map_label.x), round(map_label.y)
+        large_distance = None
+        for half_width, top, bottom in [(50, 10, 55), (70, 5, 70)][:max(0, min(2, max_regions))]:
+            rect = [max(0, x - half_width), max(0, y + top),
+                    min(self.screen_width, x + half_width), min(self.screen_height, y + bottom)]
+            if rect[0] >= rect[2] or rect[1] >= rect[3]:
                 continue
-            if fallback_rect is None:
-                fallback_rect = label_rect
             try:
-                # 实测MLKit会漏数字（109米读成2米）或倒序（米60L）；Paddle在这些小字上更稳定。
-                # 暖机后该区域Paddle约0.03秒；仅更换距离识别，不影响任务阶段等其他OCR。
-                texts = [res.text for res in Ocr.paddleocr_v2(rect=label_rect) or []]
+                texts = [item.text for item in self.ocr(rect=rect) or []]
             except Exception as error:
-                print(f"下一地点距离Paddle不可用，改用MLKit：{error}")
-                texts = []
-            print(f"下一地点距离OCR(Paddle)：范围={label_rect}，原文={texts}")
-            # search允许“、68米”“上80米”等前后杂字；必须带米/m/M，拒绝纯数字伤害文本。
-            # 数字最多4位；前置断言避免从较长数字或小数（例如8.1米）中截出一个整数距离。
-            # 这里只校验文字格式，不保证数值正确；日志保留原文供发现OCR误读。
+                print(f"下一地点距离MLKit识别异常：{error}")
+                continue
+            print(f"下一地点距离MLKit：范围={rect}，原文={texts}")
+            distances = set()
             for text in texts:
-                match = re.search(r"(?<![\d.A-Za-z])(\d{1,4})\s*(?:米|[mM])(?![A-Za-z])", text)
-                if match:
-                    distance = int(match.group(1))
-                    if distance <= 200:
-                        return distance
-                    # 200米是触发复核的阈值，不是地图距离上限；真实远目标仍可经复核通过。
-                    large_distance = distance
-                    fallback_rect = label_rect
+                # 必须带单位，拒绝裸数字伤害、小数和负数；不倒序或补猜漏掉的数字。
+                for match in re.finditer(r"(?<![\d.,A-Za-z+\-])(\d{1,4})\s*(?:米|[mM])(?![A-Za-z\d])", text):
+                    distances.add(int(match.group(1)))
+            if len(distances) != 1:
+                continue
+            distance = distances.pop()
             if large_distance is not None:
-                break
-            # 裸数字可能来自伤害、人物标记等（实测曾误读343），不作为距离。
-        # 主引擎读不到带单位的距离或得到>200米大读数时才补一次，不倒序猜数字。
-        if fallback_rect is not None:
-            try:
-                texts = [res.text for res in self.ocr(rect=fallback_rect) or []]
-                print(f"下一地点距离MLKit复核：范围={fallback_rect}，原文={texts}")
-                for text in texts:
-                    match = re.search(r"(?<![\d.A-Za-z])(\d{1,4})\s*(?:米|[mM])(?![A-Za-z])", text)
-                    if match:
-                        distance = int(match.group(1))
-                        if distance <= 200 or (large_distance is not None and abs(distance - large_distance) <= 3):
-                            return distance
-                        print(f"距离大读数未获交叉确认：Paddle={large_distance}，MLKit={distance}，本轮按未知距离处理")
-            except Exception as error:
-                # 备用引擎不可用不能中断寻路；本轮仍按距离未知处理。
-                print(f"下一地点距离备用OCR不可用：{error}")
+                if abs(distance - large_distance) <= 3:
+                    return distance
+                print(f"下一地点距离重读不一致：{large_distance}米/{distance}米")
+                return None
+            if distance <= 200:
+                return distance
+            # 200米仅是重读阈值，不是地图距离上限；单区域模式下不接受未复核的大读数。
+            large_distance = distance
         return None
 
     def get_next_map_dis(self, map_label):
@@ -928,33 +764,7 @@ class AutoAnhei4Task(BaseTask):
                 self.rotate_view_to_down(slide_distance, dur=200, after_sleep=0.3)
 
         print("下一地点图标未对准或距离未识别，等待下次重试")
-        return None
-
-    def check_lxmj_stuck(self, distance):
-        # 调用方只在取得新有效读数后调用，复用缓存不能增加卡墙证据。
-        # 仅表示“疑似受阻”，无法单凭距离区分空气墙、技能未触发和高低差。
-        # 保留最近8个样本；至少4个样本、跨度至少6秒、波动不超3米才可能触发。
-        # 再要求距上次脱困完成至少8秒，给飞行落地和重新观测留出时间。
-        if distance is None:
-            return False
-        now = self.time()
-        samples = self.lxmj_progress_samples
-        if samples and samples[0][1] - distance >= 3:
-            # 已有实际进展，下一处障碍重新从直向越障开始，不能继承上一处的侧飞资格。
-            self.lxmj_forward_escape_tried = False
-        if samples and (now - samples[-1][0] > 20
-                        or abs(distance - samples[-1][1]) > 15
-                        or samples[0][1] - distance >= 3):
-            # 相对窗口起点已接近至少3米：有实际进展，重新建基准。
-            # 相邻读数跳变超过15米：可能切目标或OCR异常；间隔超过20秒：旧证据失效。
-            # 使用20秒而非很短的间隔，避免飞行、找回图标或调镜头打断整段卡墙观测。
-            samples = []
-        samples.append((now, distance))
-        self.lxmj_progress_samples = samples[-8:]
-        samples = self.lxmj_progress_samples
-        return (len(samples) >= 4 and now - samples[0][0] >= 6
-                and max(value for _, value in samples) - min(value for _, value in samples) <= 3
-                and (self.lxmj_last_escape_at is None or now - self.lxmj_last_escape_at >= 8))
+        return Non
 
     def fly_lxmj_long_distance(self, side=None):
         # 共用的一次飞行动作，不负责判定是否已到达。所有主控都可走这条路径。
@@ -972,406 +782,7 @@ class AutoAnhei4Task(BaseTask):
         self.combat_left_click()
         self.sleep(2)
         self.lxmj_distance = None
-        self.lxmj_distance_checked_at = None
-
-    def escape_lxmj_wall(self, map_label=None):
-        point = map_label or self.find_lxmj_marker()
-        if not point:
-            self.handle_lxmj_marker_missing()
-            return False
-        if not self.lxmj_forward_escape_tried:
-            # 真机出现12米处短走不动，直接侧飞会偏离落脚平台。
-            # 先按用户指定的抬头→螺旋跳→长按E两秒直向越障；后续仍无进展才侧飞。
-            print("距离持续不变，先直向抬视角、螺旋跳和长按E两秒越障")
-            self.fly_lxmj_long_distance()
-            self.lxmj_forward_escape_tried = True
-            self.lxmj_last_escape_at = self.time()
-            self.lxmj_progress_samples = []
-            self.lxmj_alignment = None
-            return True
-        # 首次只用图标偏向决定试哪边，不代表已经识别出通路；之后再次卡住换另一侧。
-        # 这是转镜头后飞行，没有后退、横移或回撤；成功与否由后续新距离读数判断。
-        if self.lxmj_escape_side is None:
-            side = "right" if point.x >= self.center_x else "left"
-        else:
-            side = "left" if self.lxmj_escape_side == "right" else "right"
-        print(f"疑似空气墙：抬视角后向{'右' if side == 'right' else '左'}转镜头，再螺旋跳并长按E两秒")
-        self.fly_lxmj_long_distance(side=side)
-        self.lxmj_escape_side = side
-        # 冷却从整组动作完成后开始计算；飞前的卡墙证据不能用于立即再次触发。
-        self.lxmj_last_escape_at = self.time()
-        self.lxmj_progress_samples = []
-        self.lxmj_alignment = None
-        return True
-
-    def handle_lxmj_marker_missing(self):
-        # 图标可能被队友/特效遮住，先改变视角再找，不根据旧坐标盲目移动。
-        # 连丢3次压成俯视（8秒冷却）；连丢5次向右微转（独立2秒冷却）。
-        # 俯视恢复不清零次数，否则计数永远到不了5；向右转或重新找到图标才清零。
-        # 返回False只是本轮没有位移，并不等于整个副本失败，外层仍可继续识别。
-        self.lxmj_marker_missing_count += 1
-        print(f"下一地点图标丢失，暂不移动（连续{self.lxmj_marker_missing_count}次）")
-        # 与俯视恢复使用独立冷却，避免俯视冷却期间一直等待。
-        if self.lxmj_marker_missing_count >= 5:
-            if self.lxmj_last_search_turn_at is None or self.time() - self.lxmj_last_search_turn_at >= 2:
-                print("任务图标连续丢失5次，向右微转视角避开遮挡")
-                self.rotate_view_to_right(30, dur=200, after_sleep=0.2)
-                self.lxmj_last_search_turn_at = self.time()
-                self.lxmj_marker_missing_count = 0
-                self.lxmj_distance = None
-                self.lxmj_distance_checked_at = None
-                # 改过水平视角，旧的转身方向/最佳误差已经不可靠，重新开始纠偏。
-                # 卡墙样本和上次试飞方向保留，避免短暂遮挡抹掉脱困进展。
-                self.lxmj_alignment = None
-                return False
-        if self.lxmj_marker_missing_count < 3:
-            return False
-        if self.lxmj_last_overhead_at is not None and self.time() - self.lxmj_last_overhead_at < 8:
-            return False
-
-        print("任务图标连续丢失，切换俯视角后重新寻找")
-        self.rotate_view_to_down(400, after_sleep=0.3)
-        self.rotate_view_to_down(400, after_sleep=0.3)
-        self.lxmj_last_overhead_at = self.time()
-        self.lxmj_distance = None
-        self.lxmj_distance_checked_at = None
-        # 本轮只恢复视角，下一轮用新画面重新找图标并纠偏。
-        return False
-
-    def verify_lxmj_rear(self, state):
-        # 图标在屏幕下方可能是背后，也可能是下一地点在低楼层，不能直接转身。
-        # 普通复核压成俯视一次；若高位图标持续不动，允许额外一次完整复位，再连续取两帧。
-        # center_y=360时：两帧均y>420视为后侧；均y<340视为前侧；中间区域暂不决定。
-        # 这些阈值是待真机校准的经验值，多层地图仍可能有投影歧义。
-        # 返回最新图标或None；None时外层等待，不执行左右转身和角色位移。
-        if not state["overhead_ready"]:
-            print("先切俯视角复核目标方向（完整复位）" if state.get("pitch_recovered")
-                  else "图标偏下，先切俯视角复核目标方向")
-            # 从极端仰角恢复时，真机两次只回到平视，需四次才能可靠压到俯视限位。
-            # 普通低位图标仍用两次；高位图标连续不动时由纠偏状态请求完整复位。
-            for _ in range(4 if state.get("pitch_recovered") else 2):
-                self.rotate_view_to_down(400, dur=500, after_sleep=0.3)
-            # 标记已做俯视动作，后续方向不明时只复核图标，不重复两次大幅压镜头。
-            state["overhead_ready"] = True
-            self.lxmj_last_overhead_at = self.time()
-            self.lxmj_distance = None
-            self.lxmj_distance_checked_at = None
-
-        points = []
-        for _ in range(2):
-            point = self.find_lxmj_marker()
-            if not point:
-                self.handle_lxmj_marker_missing()
-                return None
-            points.append(point)
-            self.sleep(0.2)
-        print(f"俯视方向复核：图标坐标={[(p.x, p.y) for p in points]}")
-        if all(p.y > self.center_y + 60 for p in points):
-            state["rear_turning"] = True
-            print("俯视后图标连续位于角色后侧，开始分段转身")
-        elif all(p.y < self.center_y - 20 for p in points):
-            state["rear_turning"] = False
-            print("俯视后图标位于角色前侧，取消后方判断")
-        else:
-            print("俯视后方向仍不明确，原地等待重新识别")
-            return None
-        state["rear_checked"] = True
-        return points[-1]
-
-    def align_lxmj_marker(self, point=None):
-        # 正式寻路的镜头纠偏入口，返回当前可用于移动的图标；None表示本轮尚未就绪。
-        # 一次调用最多处理3个动作，跨调用保留state，给外层机会检查结算和首领提示。
-        # 水平误差≤60、纵坐标260～440即允许移动，不强求精确居中以减少原地等待。
-        # rear/horizontal/vertical分别为转身、左右对准、俯仰微调，误差定义各不相同。
-        # 状态切换和本阶段误差改善会重置停滞计数；总超时不随阶段切换延长。
-        state = self.lxmj_alignment
-        progressed = False
-        for _ in range(3):
-            if state is not None and self.time() - state["started_at"] >= 25:
-                print("下一地点纠偏总耗时达到25秒，结束本次寻路")
-                self.lxmj_navigation_failed = True
-                return None
-            if point is None:
-                point = self.find_lxmj_marker()
-            if not point:
-                self.handle_lxmj_marker_missing()
-                return None
-
-            self.lxmj_marker_missing_count = 0
-            verified_direction = (state is None or (not state["rear_turning"]
-                                                    and (not state["overhead_ready"] or state["rear_checked"])))
-            if verified_direction and abs(point.x - self.center_x) <= 60 and 260 <= point.y <= 440:
-                self.lxmj_alignment = None
-                return point
-            if state is None:
-                # started_at：整次纠偏计时起点；phase：当前动作阶段；best：本阶段最小误差。
-                # stalls：无改善的调用轮数；turn_direction：确认后方后的固定转向。
-                # overhead_ready：已切俯视；rear_checked：前后复核已有结论；rear_turning：正在转身。
-                state = {"started_at": self.time(), "phase": None, "best": None,
-                         "stalls": 0, "turn_direction": None,
-                         "rear_checked": False, "overhead_ready": False, "rear_turning": False,
-                         "pitch_recovered": False}  # 本次纠偏是否已从极端仰角完整压镜头，最多一次。
-                self.lxmj_alignment = state
-
-            if (state["phase"] == "vertical" and state["stalls"] >= 2 and point.y <= 200
-                    and not state["pitch_recovered"]):
-                # 图标在约y=182的屏幕投影边缘时，继续抬镜头可能永远不改变坐标。
-                # 不把该位置直接视为前/后：完整压成俯视后，复用连续两帧方向确认。
-                print("高位图标连续不动，完整压镜头后重新复核前后方向")
-                state.update(pitch_recovered=True, overhead_ready=False, rear_checked=False,
-                             rear_turning=False, phase=None, best=None, stalls=0)
-                point = self.verify_lxmj_rear(state)
-                if point is None:
-                    return None
-                continue
-
-            # 未确认过的低位图标必须先复核；复核不明时即使坐标暂时在移动范围也先等待。
-            if not state["rear_checked"] and (state["overhead_ready"] or
-                                              (abs(point.x - self.center_x) <= 60 and point.y >= 470)):
-                point = self.verify_lxmj_rear(state)
-                if point is None:
-                    return None
-                # 俯视复核后坐标已变化，下一步使用新坐标重新决定动作。
-                continue
-
-            # 只对俯视确认的后方目标转身；持续同一转向至图标进入前侧。
-            if state["rear_turning"] and point.y < self.center_y - 20:
-                state["rear_turning"] = False
-                if abs(point.x - self.center_x) <= 60 and 260 <= point.y <= 440:
-                    self.lxmj_alignment = None
-                    return point
-            rear = state["rear_turning"]
-            if rear:
-                phase, error = "rear", max(0, point.y - (self.center_y - 20))
-            elif abs(point.x - self.center_x) > 60:
-                phase, error = "horizontal", abs(point.x - self.center_x) - 60
-            else:
-                phase, error = "vertical", max(260 - point.y, point.y - 440, 0)
-
-            # 不把“还没完全对准”一律算失败：阶段不同需重建误差基准。
-            # 同阶段至少改善5像素才算进展，避免图标轻微抖动无限刷新停滞计数。
-            if phase != state["phase"]:
-                state.update(phase=phase, best=error, stalls=0)
-                progressed = True
-                if phase == "rear":
-                    state["turn_direction"] = "left" if point.x < self.center_x else "right"
-            elif error <= state["best"] - 5:
-                state["best"] = error
-                state["stalls"] = 0
-                progressed = True
-
-            if phase == "rear":
-                print(f"下一地点分段转身：图标=({point.x},{point.y})，方向={state['turn_direction']}")
-                if state["turn_direction"] == "left":
-                    self.rotate_view_to_left(60, dur=200, after_sleep=0.15)
-                else:
-                    self.rotate_view_to_right(60, dur=200, after_sleep=0.15)
-            elif phase == "horizontal":
-                # 按屏幕误差估算滑动量，0.7留余量减少转过头；每次最多滑50像素。
-                amount = max(4, min(50, round(abs(point.x - self.center_x) / 4 * 0.7)))
-                if point.x < self.center_x:
-                    self.rotate_view_to_left(amount, dur=100, after_sleep=0.1)
-                else:
-                    self.rotate_view_to_right(amount, dur=100, after_sleep=0.1)
-            else:
-                amount = max(2, min(40, round(abs(point.y - 370) / 4 * 0.7)))
-                if point.y < 370:
-                    self.rotate_view_to_top(amount, dur=100, after_sleep=0.1)
-                else:
-                    self.rotate_view_to_down(amount, dur=100, after_sleep=0.1)
-            # 每个短动作后重新定位，粗略对准即可移动。
-            point = self.find_lxmj_marker()
-            if point and not state["rear_turning"] and abs(point.x - self.center_x) <= 60 and 260 <= point.y <= 440:
-                self.lxmj_alignment = None
-                return point
-
-        if not point:
-            self.handle_lxmj_marker_missing()
-            return None
-        # stalls按本次最多3个动作之后的整体进展计数，不按每一帧未对准累加。
-        # 阶段来回切换可能不断清零stalls，因此25秒总上限仍必须保留。
-        if not progressed:
-            state["stalls"] += 1
-        print(f"下一地点继续纠偏：图标=({point.x},{point.y})，阶段={state['phase']}，停滞{state['stalls']}轮")
-        if state["stalls"] >= 8 or self.time() - state["started_at"] >= 25:
-            print("下一地点纠偏停滞8轮或总耗时达到25秒，结束本次寻路")
-            self.lxmj_navigation_failed = True
-        return None
-
-    def combat_lxmj_go_to_next_map(self, dis=None, map_label=None):
-        if self.active_combat.skill_type == "8-1":
-            return self.navigate_lxmj_flora()
-        # 正式转场的单步入口：先纠偏→低频读距离→检查卡墙→选择一次移动。
-        # dis可由调试调用方传入；正式流程通常不传，map_label也应是当前画面的坐标。
-        # True表示已执行动作，不表示到达；False表示本轮暂停或纠偏失败。
-        # 整体是否失败看lxmj_navigation_failed，由外层决定退出；到达则看任务阶段变化。
-        point = self.align_lxmj_marker(map_label)
-        if point is None:
-            return False
-
-        # 距离最多每2秒读一次、每次只识别一个小区域，失败也允许短段前进。
-        # fresh_distance区分“本次新读到/调用方传入”与“复用2秒内缓存”。
-        # 仅新读数参与卡墙判断；OCR失败可短飞，但不能作为距离不变的证据。
-        fresh_distance = dis is not None
-        if dis is None:
-            now = self.time()
-            if self.lxmj_distance_checked_at is None or now - self.lxmj_distance_checked_at >= 2:
-                self.lxmj_distance = self.read_next_map_dis(point, max_regions=1)
-                self.lxmj_distance_checked_at = self.time()
-                fresh_distance = self.lxmj_distance is not None
-            dis = self.lxmj_distance
-
-        if fresh_distance and self.check_lxmj_stuck(dis):
-            return self.escape_lxmj_wall(point)
-
-        print(f"螺旋迷境短段前进：图标=({point.x},{point.y})，距离={dis}")
-        if dis is not None and dis <= 20:
-            # 近处改成短步，避免连续飞跃冲过目标。
-            self.walk_to_w(walk_time=250)
-        elif dis is not None and dis > 50:
-            print(f"距离{dis}米，使用抬视角、螺旋跳和长按E两秒赶路")
-            self.fly_lxmj_long_distance()
-        else:
-            self.action_jump_fly(after_sleep=0.35)
-            # 芙洛拉远处可用短按技能衔接，其他角色不执行这一移动技能。
-            if dis is not None and self.active_combat.skill_type == "8-1":
-                self.skill_e(dur=350, after_sleep=0.1)
-        return True
-
-    def make_lxmj_stick_path(self, x, y, duration):
-        """先从中心接管摇杆，快速推足后保持，不把整段时间花在拖动上。"""
-        path = Path(0, duration)
-        path.moveTo(209, 553)
-        path.lineTo(x, y)
-        # Android按路径长度分配时间；满幅附近的微小往返使前100像素在约0.3秒走完。
-        for _ in range(100):
-            path.lineTo(x + 2, y)
-            path.lineTo(x - 2, y)
-        return path
-
-    def navigate_lxmj_flora(self):
-        """芙洛拉普通视角寻路；一次只纠偏或移动，阶段由任务文字确认。"""
-        now = self.time()
-        if not self.lxmj_in_navigation:
-            self.lxmj_in_navigation = True
-            self.lxmj_combat_confirmed = False
-            self.lxmj_simple_started = now
-            self.lxmj_simple_last_distance = None
-            self.lxmj_simple_progress_at = now
-            self.lxmj_simple_side = 0
-            self.lxmj_simple_miss = 0
-            self.lxmj_simple_alignment_steps = 0
-            self.lxmj_simple_pitch_at = 0
-            self.lxmj_simple_distance_at = now
-            self.lxmj_simple_pitch_nudges = 0
-            self.lxmj_simple_side_best_distance = None
-            # 先压至固定下限再抬起，避免继承上一场战斗的镜头仰角。
-            for _ in range(3):
-                self.rotate_view_to_down(400, dur=300, after_sleep=0.2)
-            self.rotate_view_to_top(300, dur=500, after_sleep=0.5)
-        if now - self.lxmj_simple_started > 140:
-            self.lxmj_navigation_failed = True
-            print("螺旋迷境本段寻路超过140秒")
-            return False
-        point = self.find_lxmj_marker()
-        if not point:
-            self.lxmj_simple_miss += 1
-            if self.lxmj_simple_miss >= 3:
-                self.rotate_view_to_right(80, dur=200, after_sleep=0.25)
-                self.lxmj_simple_miss = 0
-            return False
-        self.lxmj_simple_miss = 0
-        if (self.lxmj_simple_pitch_nudges < 3
-                and now - self.lxmj_simple_distance_at >= 6
-                and now - self.lxmj_simple_pitch_at >= 8):
-            if point.y <= 190:
-                self.rotate_view_to_top(50, dur=250, after_sleep=0.3)
-                self.lxmj_simple_pitch_at = self.time()
-                self.lxmj_simple_pitch_nudges += 1
-                print("目标在画面上沿，有限抬镜头一次", self.lxmj_simple_pitch_nudges)
-                return False
-            if point.y >= 470:
-                self.rotate_view_to_down(40, dur=250, after_sleep=0.3)
-                self.lxmj_simple_pitch_at = self.time()
-                self.lxmj_simple_pitch_nudges += 1
-                print("目标在画面下沿，有限压镜头一次", self.lxmj_simple_pitch_nudges)
-                return False
-        if now - self.lxmj_simple_progress_at > 12:
-            # Add a side component while continuing toward the visible waypoint.
-            # Pure lateral strafing can trace a wall without gaining forward distance.
-            sweep_step = self.lxmj_simple_side % 8
-            side = -1 if sweep_step < 4 else 1
-            self.lxmj_simple_side += 1
-            duration = 1200 * (sweep_step % 4 + 1)
-            target_x, target_y = self.get_lxmj_sidestep_target(point, side)
-            print("螺旋迷境斜向绕障", side, target_x, target_y, duration)
-            action.gesture(self.make_lxmj_stick_path(target_x, target_y, duration))
-            self.sleep(duration / 1000 + 0.1)
-            self.lxmj_simple_progress_at = self.time()
-            self.lxmj_simple_alignment_steps = 0
-            return True
-        forced = self.lxmj_simple_alignment_steps >= 6
-        if abs(point.x - 640) > 35 and not forced:
-            self.lxmj_simple_alignment_steps += 1
-            amount = max(4, min(160, round(abs(point.x - 640) * 0.2)))
-            if point.x > 640:
-                self.rotate_view_to_right(amount, dur=200, after_sleep=0.3)
-            else:
-                self.rotate_view_to_left(amount, dur=200, after_sleep=0.3)
-            return False
-        if point.y >= 470 and not forced:
-            self.lxmj_simple_alignment_steps += 1
-            self.rotate_view_to_right(450, dur=500, after_sleep=0.5)
-            return False
-        distance = self.read_next_map_dis(point, max_regions=1)
-        print("螺旋迷境前进", point.x, point.y, distance)
-        if distance is not None:
-            self.lxmj_simple_distance_at = now
-            best_distance = self.lxmj_simple_side_best_distance
-            if best_distance is None or best_distance - distance >= 15:
-                if best_distance is not None:
-                    self.lxmj_simple_side = 0
-                    print("螺旋迷境距离改善至少15米，重置绕障搜索")
-                self.lxmj_simple_side_best_distance = distance
-            if (self.lxmj_simple_last_distance is None
-                    or abs(distance - self.lxmj_simple_last_distance) >= 3):
-                self.lxmj_simple_last_distance = distance
-                self.lxmj_simple_progress_at = now
-        target_x, target_y = 209, 453
-        if forced:
-            dx, dy = point.x - 640, point.y - 360
-            length = max(1, math.hypot(dx, dy))
-            target_x = round(209 + dx / length * 100)
-            target_y = round(553 + dy / length * 100)
-            print("螺旋迷境纠偏已达6轮，定向移动", point.x, point.y)
-        self.lxmj_simple_alignment_steps = 0
-        if (distance is not None and distance <= 15
-                and now - self.lxmj_simple_progress_at < 3):
-            action.gesture(self.make_lxmj_stick_path(target_x, target_y, 300))
-            self.sleep(0.4)
-            return True
-        # 前推在起跳之前开始，覆盖螺旋跳与E，防止停在平台边缘原地升空。
-        walk = self.make_lxmj_stick_path(target_x, target_y, 2600)
-        jump = Path(500, 200)
-        jump.moveTo(1013, 421)
-        jump.lineTo(1013, 321)
-        skill = Path(900, 1600)
-        x, y = self.action_button_position["小技能"]
-        skill.moveTo(x, y)
-        skill.lineTo(x + 1, y + 1)
-        action.gesture([walk, jump, skill])
-        self.sleep(2.8)
-        return True
-
-    def get_lxmj_sidestep_target(self, point, side):
-        """Blend forward motion toward the waypoint with a signed perpendicular detour."""
-        dx, dy = point.x - self.center_x, point.y - self.center_y
-        length = max(1, math.hypot(dx, dy))
-        forward_x, forward_y = dx / length, dy / length
-        # 30-degree side bias: enough to clear a wall while retaining most forward travel.
-        direction_x = 0.866 * forward_x - side * 0.5 * forward_y
-        direction_y = 0.866 * forward_y + side * 0.5 * forward_x
-        return round(209 + direction_x * 100), round(553 + direction_y * 100)
+        self.lxmj_distance_checked_at = Non
 
     def get_lxmj_result(self):
         # 三态返回：None未结算、True成功、False失败。调用方必须用is not None，
@@ -1379,10 +790,10 @@ class AutoAnhei4Task(BaseTask):
         # 使用螺旋迷境专用取色再复核文字，避免沿用普通副本按钮误判。
         # 本方法只识别，不点击前往/再次挑战，具体离开或重试仍由任务流程负责。
         if self.find_my_color(anhei_color, "螺旋迷境-战斗成功"):
-            if self.is_text_re_in_ocr(rect=[629, 594, 958, 673], pattern="前往"):
+            if self.is_text_re_in_ocr(rect=[629, 594, 958, 673], pattern="[前往]+"):
                 return True
         if self.find_my_color(anhei_color, "螺旋迷境-战斗失败"):
-            if self.is_text_re_in_ocr(rect=[301, 557, 1065, 718], pattern="再次挑战"):
+            if self.is_text_re_in_ocr(rect=[301, 557, 1065, 718], pattern="[再次挑战]+"):
                 return False
         return None
 
@@ -1466,30 +877,175 @@ class AutoAnhei4Task(BaseTask):
         print("两次螺旋跳后未识别到首领，结束本次尝试")
         return False
 
-    def commbat_lxmj(self):
-        self.lxmj_in_navigation = False
-        self.lxmj_combat_confirmed = False
-        combat_started = self.time()
-        # 螺旋迷境总循环，按优先级处理：结算→首领入口→首领战→前往小怪点→普通战斗。
-        # 每次只走一个阶段；转场中continue，避免移动后又执行一轮战斗连招。
-        # travelling及漏读计数用于防抖；boss_entered保证本轮不重复传送和激活。
-        # 下列局部变量只在本次副本战斗循环内使用，重新调用本方法时从初始状态开始。
-        travelling = False  # 是否处于前往下一小怪地点的阶段；True时执行寻路，不释放战斗连招。
-        travel_end_checks = 0  # 连续未识别到“前往”的轮数；重新识别到就清零，至少4次才考虑结束转场。
-        travel_missing_since = None  # 本轮连续漏读“前往”的起始时间；还需持续至少2秒，避免单次OCR漏读误切战斗。
-        travel_ended_at = None  # 上次确认转场结束的时间；5秒内重新进入转场时，保留卡墙样本及试飞方向。
-        boss_entered = False  # 是否已完成首领传送/激活流程；True时只执行首领战斗和结算检测，避免重复进入。
-        boss_entry_checked_at = None  # 上次检查首领提示或快速移动弹窗的时间；用于把入口OCR限制为最多每秒一次。
+    def lxmj_get_level_map(self):
+        """获取螺旋迷境当前地图"""
+        """山地:0  初始距离小于20米"""
+        """宫殿:1  初始距离大于20米"""
+        level_map = -1
+        dis = self.read_next_map_dis()
+        if dis is None:
+            return level_map
 
-        # 下列字段供寻路、图标恢复、卡墙脱困等成员方法共享；进入本次副本时清掉旧副本的记录。
-        self.lxmj_progress_samples = []  # 卡墙观测窗口，保存最近的(时间, 距离米数)，只记录新鲜有效读数。
-        self.lxmj_marker_missing_count = 0  # 连续找不到任务图标的次数；3次尝试俯视恢复，5次尝试向右微转。
-        self.lxmj_last_overhead_at = None  # 上次切俯视角的完成时间；None表示未执行，可立即触发，之后冷却8秒。
-        self.lxmj_last_search_turn_at = None  # 上次因图标丢失向右微转的完成时间；使用独立2秒冷却。
-        self.lxmj_escape_side = None  # 上次卡墙试飞方向left/right；None时按图标偏向选侧，以后再次卡住则换侧。
-        self.lxmj_forward_escape_tried = False  # 本段是否已完成一次直向越障；未完成时不直接侧飞。
-        self.lxmj_navigation_failed = False  # 是否出现无法继续的纠偏失败；True时外层结束本次战斗流程并返回False。
-        self.lxmj_alignment = None  # 跨轮保存的镜头纠偏状态（阶段、最佳误差、停滞数、前后复核等）；None表示未开始。
+        if dis < 20:
+            print("当前地图：山地")
+            level_map = 0
+        else:
+            level_map = 1
+            print("当前地图：宫殿")
+
+        return level_map
+
+    def lxmj_walk_to_rwdd(self):
+        """
+        螺旋迷境走往任务地点
+        """
+        print("开始直走前往任务地点")
+        for i in range(20):
+            if self.is_text_re_in_ocr(rect=[157, 148, 392, 205], pattern="[解锁进度]+"):
+                print("直走激活成功")
+                return True
+            self.rotate_view_to_middle_by_color(common_color, "任务黄色图标")
+            self.sleep(0.5)
+            self.walk_to_w(walk_time=1000)
+            self.sleep(1)
+
+        return False
+
+
+    def lxmj_go_to_next_map_sd(self,now_level_map):
+        """
+        螺旋迷境 山地 前往下一任务地点
+        now_level_map:当前是第几个任务
+        """
+        print(f"开始前往下一任务地点，当前任务地点:{now_level_map}")
+        if now_level_map == 0:
+            self.action_jump_fly(after_sleep=1.5)
+            self.action_jump_fly(after_sleep=1.5)
+        elif now_level_map == 1:
+            for i in range(2):
+                self.action_jump_fly(after_sleep=2)
+            self.sleep(1)
+
+            self.rotate_view_to_middle_by_color(common_color, "任务黄色图标")
+            self.sleep(0.5)
+
+            for i in range(4):
+                self.action_jump_fly(after_sleep=2)
+            self.sleep(1)
+            if not self.is_text_re_in_ocr(rect=[157, 148, 392, 205], pattern="[解锁进度]+"):
+                self.action_jump_fly(after_sleep=2)
+
+        elif now_level_map == 2:
+            for i in range(2):
+                self.action_jump_fly(after_sleep=2)
+            self.sleep(1)
+            self.rotate_view_to_middle_by_color(common_color, "任务黄色图标")
+            self.sleep(0.5)
+            for i in range(5):
+                self.action_jump_fly(after_sleep=2)
+            self.sleep(1)
+            self.rotate_view_to_middle_by_color(common_color, "任务黄色图标")
+            self.sleep(0.5)
+            for i in range(3):
+                self.action_jump_fly(after_sleep=2)
+        elif now_level_map == 3:
+            for i in range(3):
+                self.action_jump_fly(after_sleep=2)
+            self.sleep(1)
+            self.walk_to_s(walk_time=1000*1)
+            self.sleep(0.5)
+            self.walk_to_a(walk_time=1000 * 3)
+            self.sleep(0.5)
+            self.action_jump_fly(after_sleep=2)
+
+            self.rotate_view_to_middle_by_color(common_color, "任务黄色图标")
+            self.sleep(0.5)
+
+            self.action_jump_fly(after_sleep=3)
+            self.walk_to_d(walk_time=1000)
+            self.sleep(0.5)
+
+            for i in range(3):
+                if self.is_text_re_in_ocr(rect=[157, 148, 392, 205], pattern="[解锁进度]+"):
+                    break
+                self.rotate_view_to_middle_by_color(common_color, "任务黄色图标")
+                self.sleep(0.5)
+                self.action_jump_fly(after_sleep=2)
+            self.sleep(1)
+        elif now_level_map == 4:
+            # 这里会有两条线，先判断,右-前或者左-右-前
+            map_label = self.await_until_color(common_color, "任务黄色图标")
+            if map_label is None:
+                print("第四任务地点判断异常")
+                return False,now_level_map
+
+            if map_label.x > 750:
+                # 右边
+                # self.walk_to_s(walk_time=1000*5)
+                # self.sleep(0.5)
+                # self.rotate_view_to_middle_by_color(common_color, "任务黄色图标")
+                # self.sleep(0.5)
+                # for i in range(3):
+                #     self.action_jump_fly(after_sleep=2)
+                # self.sleep(1)
+                # self.rotate_view_to_middle_by_color(common_color, "任务黄色图标")
+                # self.sleep(0.5)
+                # for i in range(5):
+                #     if self.is_text_re_in_ocr(rect=[157, 148, 392, 205], pattern="[解锁进度]+"):
+                #         break
+                #     self.rotate_view_to_middle_by_color(common_color, "任务黄色图标")
+                #     self.sleep(0.5)
+                #     self.action_jump_fly(after_sleep=2)
+
+                self.walk_to_w(walk_time=1000 * 3)
+                self.sleep(0.5)
+                self.walk_to_d(walk_time=1000 * 7)
+                self.sleep(0.5)
+                self.walk_to_s(walk_time=1000 * 8)
+                self.sleep(0.5)
+            else:
+                # 左边
+                for i in range(2):
+                    self.action_jump_fly(after_sleep=2)
+                self.sleep(1)
+                self.rotate_view_to_middle_by_color(common_color, "任务黄色图标")
+                self.sleep(0.5)
+                for i in range(5):
+                    self.action_jump_fly(after_sleep=2)
+                self.sleep(1)
+                self.rotate_view_to_middle_by_color(common_color, "任务黄色图标")
+                self.sleep(0.5)
+                for i in range(3):
+                    self.action_jump_fly(after_sleep=2)
+
+
+        # 防止没有激活
+        if not self.is_text_re_in_ocr(rect=[157,148,392,205], pattern="[解锁进度]+"):
+            print("未到达任务地点")
+            if not self.lxmj_walk_to_rwdd():
+                # 前往任务地点失败，直接返回原始第几个任务
+                return False,now_level_map
+
+        now_level_map += 1
+        return True,now_level_map
+
+    def commbat_lxmj(self):
+        # 螺旋迷境一共只有两个地图
+        # 山地：2条路线
+        # (1)前 左 前 右 前
+        # (2)前 左  前  左  右  前
+        # 宫殿
+
+        now_level_map = 0               # 当前第几个地点
+        combat_started = self.time()    # 战斗开始时间
+        is_boss_combat = False          # boss战斗
+
+        # 识别当前地图
+        level_map = self.lxmj_get_level_map()
+        if level_map == -1:
+            print("未知地图，退出")
+            return False
+
         while 1:
             # 先检查结算，转场失败或 OCR 缺失也不会跳过结束判断。
             result = self.get_lxmj_result()
@@ -1502,64 +1058,36 @@ class AutoAnhei4Task(BaseTask):
                 print("螺旋迷境整体流程超过9分钟")
                 return False
 
-            # 首领入口优先于普通转场；进入首领阶段后不再重复传送或跳跃。
-            if not boss_entered and (boss_entry_checked_at is None or self.time() - boss_entry_checked_at >= 1):
-                boss_entry_checked_at = self.time()
-                confirmation = self.is_text_re_in_ocr(rect=[480, 310, 830, 370], pattern="快速移动")
-                banner = confirmation or self.is_text_re_in_ocr(rect=[460, 185, 830, 235],
-                                                                pattern="(首领出现|前往击杀)")
-                if banner:
-                    if not self.go_to_lxmj_boss(confirmation_open=bool(confirmation)):
+            # # 首领入口优先于普通转场；进入首领阶段后不再重复传送或跳跃。
+            # if not boss_entered and (boss_entry_checked_at is None or self.time() - boss_entry_checked_at >= 1):
+            #     boss_entry_checked_at = self.time()
+            #     confirmation = self.is_text_re_in_ocr(rect=[480, 310, 830, 370], pattern="[快速移动]+")
+            #     banner = confirmation or self.is_text_re_in_ocr(rect=[460, 185, 830, 235],
+            #                                                     pattern="(首领出现|前往击杀)")
+            #     if banner:
+            #         if not self.go_to_lxmj_boss(confirmation_open=bool(confirmation)):
+            #             return False
+            #         boss_entered = True
+            #         travelling = False
+            #         travel_end_checks = 0
+            #         continue
+            #
+            # # 进入首领战后跳过普通导航和入口检测，仍在每轮最前面优先检查成功/失败结算。
+            # if boss_entered:
+            #     self.combat_tick()
+            #     self.sleep(0.1)
+            #     continue
+
+            # 前往下一地图
+            if self.is_text_re_in_ocr(rect=[144, 141, 350, 218], pattern="[前往]+"):
+                self.sleep(2)
+                if level_map == 0:
+                    status_,now_level_map = self.lxmj_go_to_next_map_sd(now_level_map)
+                    if not status_:
+                        print("寻路失败，结束")
                         return False
-                    boss_entered = True
-                    travelling = False
-                    travel_end_checks = 0
-                    continue
-
-            # 进入首领战后跳过普通导航和入口检测，仍在每轮最前面优先检查成功/失败结算。
-            if boss_entered:
-                self.combat_tick()
-                self.sleep(0.1)
-                continue
-
-            if self.is_text_re_in_ocr(rect=[144, 141, 350, 218], pattern="前往"):
-                if not travelling:
-                    print("开始前往下一区域（短段纠偏模式）")
-                    self.lxmj_distance = None
-                    self.lxmj_distance_checked_at = None
-                    # 短暂OCR漏读不清掉卡墙/试飞进度；持续战斗5秒后视为新转场。
-                    if travel_ended_at is None or self.time() - travel_ended_at >= 5:
-                        self.lxmj_progress_samples = []
-                        self.lxmj_escape_side = None
-                        self.lxmj_forward_escape_tried = False
-                        self.lxmj_alignment = None
-                    self.lxmj_marker_missing_count = 0
-                    self.lxmj_last_overhead_at = None
-                    self.lxmj_last_search_turn_at = None
-                travelling = True
-                travel_end_checks = 0
-                travel_missing_since = None
-                self.combat_lxmj_go_to_next_map()
-                if self.lxmj_navigation_failed:
-                    return False
-                self.sleep(0.1)
-                continue
-
-            if travelling:
-                # 次数与时长必须同时满足：连续≥4次且持续≥2秒，减少OCR漏读误切战斗。
-                # 确认离开转场后先清距离缓存；卡墙证据/试飞侧向暂留，短时恢复仍可续用。
-                travel_end_checks += 1
-                if travel_missing_since is None:
-                    travel_missing_since = self.time()
-                if travel_end_checks < 4 or self.time() - travel_missing_since < 2:
-                    self.sleep(0.3)
-                    continue
-                travelling = False
-                travel_ended_at = self.time()
-                self.lxmj_distance = None
-                self.lxmj_distance_checked_at = None
-                self.lxmj_marker_missing_count = 0
-                print("前往阶段结束，恢复战斗")
+                elif level_map == 1:
+                    pass
 
             # 释放技能
             self.combat_tick()
