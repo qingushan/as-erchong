@@ -6,7 +6,10 @@ from ...res.assets.color import *
 import json
 import math
 import re
+from ascript.android import action
+from ascript.android.action import Path
 from ascript.android.screen import Ocr, FindColors, capture, bitmap_to_cvimage
+from ascript.android.system import KeyValue
 from types import SimpleNamespace
 import cv2
 
@@ -39,6 +42,10 @@ class AutoAnhei4Task(BaseTask):
         self.lxmj_forward_escape_tried = False  # 本段无进展时是否已直向抬头长飞；先越台阶，再考虑侧飞。
         self.lxmj_navigation_failed = False  # 纠偏超限后置True，由外层返回失败并交回任务退出流程。
         self.lxmj_alignment = None  # 本次跨轮纠偏状态字典；已对准、新转场或试飞后清空。
+        self.lxmj_q_state = None  # 独立于技能冷却，首次使用时从持久化状态恢复。
+        self.lxmj_q_unknown_logged = False
+        self.lxmj_in_navigation = False
+        self.lxmj_combat_confirmed = False
 
         self.anhei4_config_list = []  # 需要执行的任务
         self.level = '委托-探险'  # 当前任务
@@ -91,10 +98,63 @@ class AutoAnhei4Task(BaseTask):
             self.combat_skill.set_role_skill_config()
 
     def combat_tick(self):
+        if self.level == "螺旋迷境" and self.active_combat.skill_type == "8-1":
+            if not self.find_my_color(common_color, "角色血条-绿色"):
+                return False
+            if self.lxmj_in_navigation or not self.lxmj_combat_confirmed:
+                if not (self.is_text_re_in_ocr(rect=[144, 141, 410, 218], pattern="解锁")
+                        or self.get_boss()):
+                    return False
+            self.lxmj_in_navigation = False
+            self.lxmj_combat_confirmed = True
         # 各类暗黑四战斗共用的单轮动作入口：普通模组调用combat()，联袂模组调用tick()。
         if self.active_combat is self.lmyy_combat:
             return self.lmyy_combat.tick()
         return self.combat_skill.combat()
+
+    def begin_lxmj_run(self):
+        """仅在确认进入新副本后调用；同一副本的重置/传送/热重启不得清零。"""
+        state = {"run_id": str(self.time()), "opened": False}
+        KeyValue.save("anhei4_lxmj_q_state", json.dumps(state))
+        self.lxmj_q_state = state
+        self.lxmj_q_unknown_logged = False
+        self.lxmj_in_navigation = False
+        self.lxmj_combat_confirmed = False
+        print("LXMJ_Q_NEW_RUN", state["run_id"])
+
+    def skill_q(self, after_sleep=1):
+        if self.level != "螺旋迷境" or self.active_combat.skill_type != "8-1":
+            return super().skill_q(after_sleep=after_sleep)
+
+        if self.lxmj_q_state is None:
+            try:
+                raw = KeyValue.get("anhei4_lxmj_q_state", "{}")
+                state = json.loads(raw) if isinstance(raw, str) else raw
+                self.lxmj_q_state = state if isinstance(state, dict) else {}
+            except Exception:
+                self.lxmj_q_state = {}
+        state = self.lxmj_q_state
+        if not state.get("run_id") or type(state.get("opened")) is not bool:
+            if not self.lxmj_q_unknown_logged:
+                print("螺旋迷境Q状态未知，保留当前技能状态；确认进入新副本后才开启Q")
+                self.lxmj_q_unknown_logged = True
+            return False
+        if state["opened"]:
+            return False
+
+        # OCR漏读转场或加载时不能盲按Q，先确认副本HUD与实际战斗阶段。
+        if not self.find_my_color(common_color, "角色血条-绿色"):
+            return False
+        if not (self.is_text_re_in_ocr(rect=[144, 141, 410, 218], pattern="解锁")
+                or self.get_boss()):
+            return False
+
+        # 按键前先保存，强停/重启发生在点击附近也不补按，避免取消持续技能。
+        state["opened"] = True
+        KeyValue.save("anhei4_lxmj_q_state", json.dumps(state))
+        print("LXMJ_Q_OPEN_ONCE", state["run_id"])
+        super().skill_q(after_sleep=after_sleep)
+        return True
 
     def init_level(self):
         # 初始化
@@ -217,6 +277,40 @@ class AutoAnhei4Task(BaseTask):
 
         self.sleep(1)
 
+    def is_lxmj_selection(self):
+        # 局部小字实测会读成“开始採素”，只在漏读时用全屏上下文复核。
+        local = self.ocr(rect=[976, 600, 1275, 671]) or []
+        full = self.ocr(rect=[0, 0, 1280, 720]) or []
+        texts = [item.text for item in local + full]
+        if any(re.search(r"开始.{0,2}(探索|採索|採素)", text) for text in texts):
+            return True
+        # 奖励背包提示会盖住“开始探索”，用同屏的100层选择页锚点确认。
+        combined = " ".join(texts)
+        return ("第100层" in combined and "挑战详信" in combined
+                and "清理临时背包" in combined and "无法获取同类奖励" in combined)
+
+    def enter_lxmj_from(self, x, y):
+        started = self.time()
+        clicked_at = 0
+        stable = 0
+        while self.time() - started < 60:
+            hud = self.find_my_color(common_color, "角色血条-绿色")
+            stable = stable + 1 if hud else 0
+            if stable >= 2:
+                return True
+            if hud:
+                self.sleep(0.3)
+                continue
+            if self.is_text_re_in_ocr(rect=[300, 300, 1000, 405], pattern="(无法获取部分奖励|临时背包)"):
+                print("临时背包奖励提醒，继续挑战；保留已有物品")
+                self.click(794, 437, after_sleep=0.5)
+                clicked_at = self.time()
+            elif self.time() - clicked_at >= 3:
+                self.click(x, y, after_sleep=0.5)
+                clicked_at = self.time()
+            self.sleep(0.3)
+        return False
+
     def go_in_level(self):
         # 进入副本
         self.now_level_boci = 1
@@ -236,12 +330,22 @@ class AutoAnhei4Task(BaseTask):
                 print("继续挑战")
                 self.click_until_color(common_color, "角色血条-绿色", 812, 660, out_time=60)
         elif self.level == "螺旋迷境":
-            if self.is_text_re_in_ocr(rect=[976, 600, 1275, 671], pattern="[开始探索]+"):
+            entered = False
+            if self.is_lxmj_selection():
                 print("开始挑战")
-                self.click_until_color(common_color, "角色血条-绿色", 1119, 635, out_time=60)
-            elif self.is_text_re_in_ocr(rect=[661, 630, 1272, 699], pattern="(再次进行|退出委托)"):
+                entered = self.enter_lxmj_from(1119, 635)
+            elif self.is_text_re_in_ocr(rect=[650, 595, 1050, 699], pattern="(再次挑战|再次进行)"):
                 print("继续挑战")
-                self.click_until_color(common_color, "角色血条-绿色", 812, 660, out_time=60)
+                entered = self.enter_lxmj_from(794, 632)
+            elif self.get_lxmj_result() is True:
+                print("重开当前层")
+                entered = self.enter_lxmj_from(300, 632)
+            elif self.is_text_re_in_ocr(rect=[300, 300, 1000, 405], pattern="(无法获取部分奖励|临时背包)"):
+                entered = self.enter_lxmj_from(794, 437)
+            if not entered:
+                print("未确认进入新螺旋迷境，保留Q状态")
+                return False
+            self.begin_lxmj_run()
 
         if self.level.startswith("梦魇迷境"):
             self.sleep(0.5)
@@ -455,6 +559,23 @@ class AutoAnhei4Task(BaseTask):
         return res
 
     def quit_level(self):
+        if self.level == "螺旋迷境":
+            if self.get_lxmj_result() is not None:
+                return True
+            if self.is_lxmj_selection():
+                return True
+            self.click(40, 29, after_sleep=1)
+            self.click(1190, 650, after_sleep=1)
+            self.click(794, 429, after_sleep=2)
+            started = self.time()
+            while self.time() - started < 30:
+                if self.get_lxmj_result() is not None:
+                    return True
+                if self.is_lxmj_selection():
+                    return True
+                self.sleep(0.5)
+            print("螺旋迷境退出未确认")
+            return False
         # 退出当前副本
         print("退出当前副本")
         self.click_color_to_color(common_color, "角色血条-绿色", common_color, "地图esc界面", x=40, y=29)
@@ -1078,6 +1199,8 @@ class AutoAnhei4Task(BaseTask):
         return None
 
     def combat_lxmj_go_to_next_map(self, dis=None, map_label=None):
+        if self.active_combat.skill_type == "8-1":
+            return self.navigate_lxmj_flora()
         # 正式转场的单步入口：先纠偏→低频读距离→检查卡墙→选择一次移动。
         # dis可由调试调用方传入；正式流程通常不传，map_label也应是当前画面的坐标。
         # True表示已执行动作，不表示到达；False表示本轮暂停或纠偏失败。
@@ -1114,6 +1237,141 @@ class AutoAnhei4Task(BaseTask):
             if dis is not None and self.active_combat.skill_type == "8-1":
                 self.skill_e(dur=350, after_sleep=0.1)
         return True
+
+    def make_lxmj_stick_path(self, x, y, duration):
+        """先从中心接管摇杆，快速推足后保持，不把整段时间花在拖动上。"""
+        path = Path(0, duration)
+        path.moveTo(209, 553)
+        path.lineTo(x, y)
+        # Android按路径长度分配时间；满幅附近的微小往返使前100像素在约0.3秒走完。
+        for _ in range(100):
+            path.lineTo(x + 2, y)
+            path.lineTo(x - 2, y)
+        return path
+
+    def navigate_lxmj_flora(self):
+        """芙洛拉普通视角寻路；一次只纠偏或移动，阶段由任务文字确认。"""
+        now = self.time()
+        if not self.lxmj_in_navigation:
+            self.lxmj_in_navigation = True
+            self.lxmj_combat_confirmed = False
+            self.lxmj_simple_started = now
+            self.lxmj_simple_last_distance = None
+            self.lxmj_simple_progress_at = now
+            self.lxmj_simple_side = 0
+            self.lxmj_simple_miss = 0
+            self.lxmj_simple_alignment_steps = 0
+            self.lxmj_simple_pitch_at = 0
+            self.lxmj_simple_distance_at = now
+            self.lxmj_simple_pitch_nudges = 0
+            self.lxmj_simple_side_best_distance = None
+            # 先压至固定下限再抬起，避免继承上一场战斗的镜头仰角。
+            for _ in range(3):
+                self.rotate_view_to_down(400, dur=300, after_sleep=0.2)
+            self.rotate_view_to_top(300, dur=500, after_sleep=0.5)
+        if now - self.lxmj_simple_started > 140:
+            self.lxmj_navigation_failed = True
+            print("螺旋迷境本段寻路超过140秒")
+            return False
+        point = self.find_lxmj_marker()
+        if not point:
+            self.lxmj_simple_miss += 1
+            if self.lxmj_simple_miss >= 3:
+                self.rotate_view_to_right(80, dur=200, after_sleep=0.25)
+                self.lxmj_simple_miss = 0
+            return False
+        self.lxmj_simple_miss = 0
+        if (self.lxmj_simple_pitch_nudges < 3
+                and now - self.lxmj_simple_distance_at >= 6
+                and now - self.lxmj_simple_pitch_at >= 8):
+            if point.y <= 190:
+                self.rotate_view_to_top(50, dur=250, after_sleep=0.3)
+                self.lxmj_simple_pitch_at = self.time()
+                self.lxmj_simple_pitch_nudges += 1
+                print("目标在画面上沿，有限抬镜头一次", self.lxmj_simple_pitch_nudges)
+                return False
+            if point.y >= 470:
+                self.rotate_view_to_down(40, dur=250, after_sleep=0.3)
+                self.lxmj_simple_pitch_at = self.time()
+                self.lxmj_simple_pitch_nudges += 1
+                print("目标在画面下沿，有限压镜头一次", self.lxmj_simple_pitch_nudges)
+                return False
+        if now - self.lxmj_simple_progress_at > 12:
+            # Add a side component while continuing toward the visible waypoint.
+            # Pure lateral strafing can trace a wall without gaining forward distance.
+            sweep_step = self.lxmj_simple_side % 8
+            side = -1 if sweep_step < 4 else 1
+            self.lxmj_simple_side += 1
+            duration = 1200 * (sweep_step % 4 + 1)
+            target_x, target_y = self.get_lxmj_sidestep_target(point, side)
+            print("螺旋迷境斜向绕障", side, target_x, target_y, duration)
+            action.gesture(self.make_lxmj_stick_path(target_x, target_y, duration))
+            self.sleep(duration / 1000 + 0.1)
+            self.lxmj_simple_progress_at = self.time()
+            self.lxmj_simple_alignment_steps = 0
+            return True
+        forced = self.lxmj_simple_alignment_steps >= 6
+        if abs(point.x - 640) > 35 and not forced:
+            self.lxmj_simple_alignment_steps += 1
+            amount = max(4, min(160, round(abs(point.x - 640) * 0.2)))
+            if point.x > 640:
+                self.rotate_view_to_right(amount, dur=200, after_sleep=0.3)
+            else:
+                self.rotate_view_to_left(amount, dur=200, after_sleep=0.3)
+            return False
+        if point.y >= 470 and not forced:
+            self.lxmj_simple_alignment_steps += 1
+            self.rotate_view_to_right(450, dur=500, after_sleep=0.5)
+            return False
+        distance = self.read_next_map_dis(point, max_regions=1)
+        print("螺旋迷境前进", point.x, point.y, distance)
+        if distance is not None:
+            self.lxmj_simple_distance_at = now
+            best_distance = self.lxmj_simple_side_best_distance
+            if best_distance is None or best_distance - distance >= 15:
+                if best_distance is not None:
+                    self.lxmj_simple_side = 0
+                    print("螺旋迷境距离改善至少15米，重置绕障搜索")
+                self.lxmj_simple_side_best_distance = distance
+            if (self.lxmj_simple_last_distance is None
+                    or abs(distance - self.lxmj_simple_last_distance) >= 3):
+                self.lxmj_simple_last_distance = distance
+                self.lxmj_simple_progress_at = now
+        target_x, target_y = 209, 453
+        if forced:
+            dx, dy = point.x - 640, point.y - 360
+            length = max(1, math.hypot(dx, dy))
+            target_x = round(209 + dx / length * 100)
+            target_y = round(553 + dy / length * 100)
+            print("螺旋迷境纠偏已达6轮，定向移动", point.x, point.y)
+        self.lxmj_simple_alignment_steps = 0
+        if (distance is not None and distance <= 15
+                and now - self.lxmj_simple_progress_at < 3):
+            action.gesture(self.make_lxmj_stick_path(target_x, target_y, 300))
+            self.sleep(0.4)
+            return True
+        # 前推在起跳之前开始，覆盖螺旋跳与E，防止停在平台边缘原地升空。
+        walk = self.make_lxmj_stick_path(target_x, target_y, 2600)
+        jump = Path(500, 200)
+        jump.moveTo(1013, 421)
+        jump.lineTo(1013, 321)
+        skill = Path(900, 1600)
+        x, y = self.action_button_position["小技能"]
+        skill.moveTo(x, y)
+        skill.lineTo(x + 1, y + 1)
+        action.gesture([walk, jump, skill])
+        self.sleep(2.8)
+        return True
+
+    def get_lxmj_sidestep_target(self, point, side):
+        """Blend forward motion toward the waypoint with a signed perpendicular detour."""
+        dx, dy = point.x - self.center_x, point.y - self.center_y
+        length = max(1, math.hypot(dx, dy))
+        forward_x, forward_y = dx / length, dy / length
+        # 30-degree side bias: enough to clear a wall while retaining most forward travel.
+        direction_x = 0.866 * forward_x - side * 0.5 * forward_y
+        direction_y = 0.866 * forward_y + side * 0.5 * forward_x
+        return round(209 + direction_x * 100), round(553 + direction_y * 100)
 
     def get_lxmj_result(self):
         # 三态返回：None未结算、True成功、False失败。调用方必须用is not None，
@@ -1188,10 +1446,11 @@ class AutoAnhei4Task(BaseTask):
         self.lxmj_alignment = None
         self.reset_combat_skill()
         print("首领场景已就绪，执行两次螺旋跳")
-        # 保留当前已调试的战前动作：稳定3秒后开Q，再两次螺旋跳接近并激活首领。
+        # 芙洛拉8-1的Q沿用本副本状态，首领传送不能再次按Q取消技能。
         # 这里不循环补跳，防止未识别到BOSS时越跳越远；10秒内等不到则返回失败。
         self.sleep(3)
-        self.skill_q(after_sleep=1)
+        if self.active_combat.skill_type != "8-1":
+            self.skill_q(after_sleep=1)
         self.action_jump_fly(after_sleep=1.5)
         self.action_jump_fly(after_sleep=1)
 
@@ -1208,6 +1467,9 @@ class AutoAnhei4Task(BaseTask):
         return False
 
     def commbat_lxmj(self):
+        self.lxmj_in_navigation = False
+        self.lxmj_combat_confirmed = False
+        combat_started = self.time()
         # 螺旋迷境总循环，按优先级处理：结算→首领入口→首领战→前往小怪点→普通战斗。
         # 每次只走一个阶段；转场中continue，避免移动后又执行一轮战斗连招。
         # travelling及漏读计数用于防抖；boss_entered保证本轮不重复传送和激活。
@@ -1235,6 +1497,10 @@ class AutoAnhei4Task(BaseTask):
                 print("战斗成功" if result else "战斗失败")
                 self.sleep(1)
                 return result
+
+            if self.time() - combat_started > 540:
+                print("螺旋迷境整体流程超过9分钟")
+                return False
 
             # 首领入口优先于普通转场；进入首领阶段后不再重复传送或跳跃。
             if not boss_entered and (boss_entry_checked_at is None or self.time() - boss_entry_checked_at >= 1):
@@ -1448,7 +1714,10 @@ class AutoAnhei4Task(BaseTask):
                         self.level_exit()
                         return True
 
-                self.go_in_level()
+                if self.go_in_level() is False:
+                    self.level_finish_count += 1
+                    self.level_faile_count += 1
+                    continue
 
                 res = self.go_to_activate_level()
                 if not res:
