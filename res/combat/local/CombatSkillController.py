@@ -53,7 +53,9 @@ class CombatSkillController:
             return False
         count = self.skill_config.get(count_key or name + "_max_count", 1)
         for _ in range(count):
-            action(after_sleep=after_sleep)
+            # 显式False表示本轮没有释放（如螺旋迷境Q等待战斗HUD），不消耗冷却。
+            if action(after_sleep=after_sleep) is False:
+                return False
         self.skill_config[name + "_last_time"] = self.time()
         return True
 
