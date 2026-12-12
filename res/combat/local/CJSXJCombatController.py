@@ -9,8 +9,9 @@ class CJSXJCombatController(CombatSkillController):
     Q/E/Z 冷却配置；BOSS 的识别和特殊闪避仍由 ``AutoCJSXJTask`` 负责。
     """
 
-    def configure(self, role_type="0", custom_config=None):
-        """根据角色选择内置配置或读取沉浸式戏剧的自定义配置。"""
+    def configure(self, role_type="0", custom_config=None, skill_positions=None):
+        """选择内置/自定义配置及可选Q/E/Z坐标；未传坐标清空旧覆盖。"""
+        self.set_skill_positions(skill_positions)
         custom_config = custom_config or {}
         self.role_type = role_type
         self.skill_type = role_type

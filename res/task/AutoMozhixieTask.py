@@ -114,13 +114,13 @@ class AutoMozhixieTask(BaseTask):
     def select_level_grade(self):
         # 选择等级
         if self.level_grade == 40:
-            self.click(126,169)
+            self.click(122,205)
         elif self.level_grade == 60:
-            self.click(124,209)
+            self.click(122,252)
         elif self.level_grade == 80:
-            self.click(124,255)
+            self.click(123,297)
         elif self.level_grade == 100:
-            self.click(124,303)
+            self.click(119,343)
 
         self.sleep(1)
 
@@ -210,8 +210,9 @@ class AutoMozhixieTask(BaseTask):
             res = self.find_my_color(common_color,"副本退出-再次进行")
             if res:
                 self.sleep(1)
-                print("战斗完成")
-                return True
+                if self.is_text_re_in_ocr(rect=[663, 589, 1274, 704], pattern="[再次进行]+"):
+                    print("战斗完成")
+                    return True
 
             # 释放技能
             self.combat_skill.combat()

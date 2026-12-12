@@ -498,6 +498,8 @@ class AutoZEWeaponTask(BaseTask):
             if self.level_type == 2:
                 # 单人模式
                 res = self.find_my_color(ze_weapon_color, "行动抉择")
+                if not self.is_text_re_in_ocr(rect=[115,453,1200,669], pattern="[撤离继续挑战]+"):
+                    res = None
             else:
                 res = self.find_my_color(ze_weapon_color, "多人模式-行动抉择")
             if res:
@@ -511,7 +513,7 @@ class AutoZEWeaponTask(BaseTask):
                 if self.now_level_grade >= self.level_max_grade:
                     if self.level_type == 2:
                         # 单人模式
-                        self.click_color_to_color(ze_weapon_color, "行动抉择", common_color, "副本退出-再次进行", x=397,y=463, out_time=60)
+                        self.click_color_to_color(ze_weapon_color, "行动抉择", common_color, "副本退出-再次进行", x=389,y=521, out_time=60)
                         self.sleep(3)
                         return True
                     else:
@@ -522,7 +524,7 @@ class AutoZEWeaponTask(BaseTask):
                 else:
                     if self.level_type == 2:
                         # 单人模式
-                        self.click(x=909, y=463)
+                        self.click(908,521)
                         self.sleep(1)
                     else:
                         # 多人模式

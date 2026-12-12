@@ -9,8 +9,9 @@ class LMYYCombatController(CombatSkillController):
     大厅筛选、进出副本以及当前 BOSS 识别继续由联袂演绎任务负责。
     """
 
-    def configure(self, skill_type, trace_boss="0"):
-        """加载角色连招和追踪 BOSS 方式，并初始化本轮计时器。"""
+    def configure(self, skill_type, trace_boss="0", skill_positions=None):
+        """加载连招、追踪方式及可选Q/E/Z坐标，并初始化本轮计时器。"""
+        self.set_skill_positions(skill_positions)
         self.skill_type = skill_type
         self.role = self.get_role_name(skill_type)
         self.trace_boss = trace_boss

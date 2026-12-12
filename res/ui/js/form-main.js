@@ -36,6 +36,7 @@ layui.use(['form', 'layer', 'element'], function() {
 
     // 读取缓存并回填所有普通表单项。
     var data = loadFormData();
+    var waveChanges = normalizeCachedWaveFields(data);
     normalizeCheckboxFields(data);
     form.val('formFilter', data);
 
@@ -49,6 +50,9 @@ layui.use(['form', 'layer', 'element'], function() {
     renderAnhei4List();
 
     form.render();
+    if (waveChanges.length) {
+        layer.msg('每局最多98轮，已修正旧配置：' + waveChanges.join('；'), {icon: 0, time: 6000});
+    }
 
     // 绑定各功能模块的交互事件。
     bindTaskListEvents(layer);

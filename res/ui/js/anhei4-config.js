@@ -1,7 +1,7 @@
 /*
  * 暗黑四任务配置列表。
  * 每项结构：{ name, num, boci, role }，通过隐藏域 anhei4_config_list 保存和提交 JSON。
- * 依赖 jQuery 和 form-options.js；由 form-main.js 初始化并传入 layui layer。
+ * 依赖 jQuery、form-options.js、wave-config.js；由 form-main.js 初始化并传入 layui layer。
  */
 var anhei4ConfigList = [];
 var ANHEI4_TASK_NAMES = ['委托-探险', '委托-扼守', '委托-驱离', '委托-避险', '梦魇迷境-西比尔',
@@ -40,8 +40,8 @@ function initAnhei4ConfigList(data) {
                     anhei4ConfigList.push({
                         name: item.name,
                         num: String(Number(item.num)),
-                        // 兼容新增轮次前保存的配置，缺少或无效时默认 1 轮。
-                        boci: isValidAnhei4Count(item.boci) ? String(Number(item.boci)) : '1',
+                        // 旧配置缺少或无效时默认1轮，超限整数按98轮。
+                        boci: normalizeWaveCount(item.boci),
                         role: normalizeAnhei4Role(item.role == null ? legacyRole : item.role)
                     });
                 }
@@ -82,8 +82,8 @@ function bindAnhei4ConfigEvents(layer) {
             layer.msg('次数必须为正整数', {icon: 5, anim: 6});
             return;
         }
-        if (!isValidAnhei4Count(boci)) {
-            layer.msg('轮次必须为正整数', {icon: 5, anim: 6});
+        if (!isValidWaveCount(boci)) {
+            layer.msg('轮次必须为1～98的整数', {icon: 5, anim: 6});
             return;
         }
         if (ANHEI4_TASK_NAMES.indexOf(name) === -1) {

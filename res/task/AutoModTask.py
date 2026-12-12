@@ -1,4 +1,5 @@
 from ...res.task.BaseTask import BaseTask
+from ...res.util.WaveConfig import normalize_wave_count
 from ...res.combat.local.CombatSkillController import CombatSkillController
 from ...res.assets.color import *
 
@@ -533,7 +534,7 @@ class AutoModTask(BaseTask):
             return res
 
         start_time = self.time()
-
+        max_time = 60 * 5
         if self.level_type == '扼守':
             max_time = 60 * 5
         elif self.level_type == '驱离':
@@ -586,7 +587,8 @@ class AutoModTask(BaseTask):
 
             res = self.find_my_color(common_color,"副本退出-再次进行")
             if res:
-                if self.is_text_re_in_ocr(rect=[791,649,1017,699],pattern="再次进行"):
+                self.sleep(1)
+                if self.is_text_re_in_ocr(rect=[663,589,1274,704],pattern="[再次进行]+"):
                     print("战斗完成")
                     return True
 
@@ -678,7 +680,7 @@ class AutoModTask(BaseTask):
 
             # 轮次仅对扼守生效；旧配置缺少 boci 时按单轮执行
             if self.level_type == '扼守':
-                self.level_boci = max(int(item.get("boci", 1)), 1)
+                self.level_boci = normalize_wave_count(item.get("boci", 1), "夜航手册轮次")
             else:
                 self.level_boci = 1
 

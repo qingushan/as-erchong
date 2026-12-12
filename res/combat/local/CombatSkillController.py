@@ -1,9 +1,10 @@
 import copy
 
 from ...assets.color import common_color
+from ...util.SkillPositions import SkillPositionConfig
 
 
-class CombatSkillController:
+class CombatSkillController(SkillPositionConfig):
     """本地游戏通用战斗技能控制器。
 
     普通副本通过本控制器选择技能模组和维护冷却状态。控制器不继承
@@ -36,10 +37,29 @@ class CombatSkillController:
         # UI 设置的魔灵参数独立保存。普通内置模组每次进本都会重建配置，
         # 因此不能只改当前 skill_config，必须在重建后自动恢复这份覆盖值。
         self.skill_z_override = None
+        self.skill_positions = {}
 
     def __getattr__(self, name):
         """将设备动作和识别方法统一转发给当前任务对象。"""
         return getattr(self.task, name)
+
+    def _skill_position_screen_size(self):
+        return self.task.screen_width, self.task.screen_height
+
+    def _call_skill_action(self, name, position, **kwargs):
+        position = self._resolve_skill_position(name, position)
+        if position is not None:
+            kwargs["position"] = position
+        return getattr(self.task, name)(**kwargs)
+
+    def skill_q(self, after_sleep=1, position=None):
+        return self._call_skill_action("skill_q", position, after_sleep=after_sleep)
+
+    def skill_e(self, dur=20, after_sleep=1, position=None):
+        return self._call_skill_action("skill_e", position, dur=dur, after_sleep=after_sleep)
+
+    def skill_z(self, after_sleep=1, position=None):
+        return self._call_skill_action("skill_z", position, after_sleep=after_sleep)
 
     def _ready(self, name):
         """判断指定动作是否到达冷却时间，负数间隔表示禁用。"""
@@ -81,8 +101,9 @@ class CombatSkillController:
         """统一输出角色展示名称和技能模组，角色名称不参与技能决策。"""
         print(f"主控角色：{self.role}  技能模组：{self.skill_type}")
 
-    def init_config(self, role_type="0"):
-        """初始化普通副本的技能模组。"""
+    def init_config(self, role_type="0", skill_positions=None):
+        """初始化模组及可选Q/E/Z坐标；未传坐标时清空上一模组的覆盖。"""
+        self.set_skill_positions(skill_positions)
         self.skill_type = role_type
         self.role = self.get_role_name(role_type)
         self.set_role_skill_config()

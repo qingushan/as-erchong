@@ -610,7 +610,7 @@
                                     <input type="number" id="add_mod_num" value="10" placeholder="次数" class="layui-input">
                                 </div>
                                 <div class="layui-col-xs3">
-                                    <input type="number" id="add_mod_boci" value="1" min="1" placeholder="轮次" class="layui-input">
+                                    <input type="number" id="add_mod_boci" value="1" min="1" max="98" step="1" placeholder="轮次（1～98）" class="layui-input">
                                 </div>
                                 <div class="layui-col-xs3">
                                     <select id="add_mod_level">
@@ -768,7 +768,7 @@
                         <div class="layui-form-item">
                             <label class="layui-form-label">打几轮</label>
                             <div class="layui-input-block">
-                                <input type="number" name="jjb_boci_num" value="10" placeholder="请输入次数" class="layui-input">
+                                <input type="number" name="jjb_boci_num" value="10" min="1" max="98" step="1" placeholder="轮次（1～98）" class="layui-input">
                             </div>
                         </div>
                         <div class="layui-form-item">
@@ -895,7 +895,7 @@
                         <div class="layui-form-item">
                             <label class="layui-form-label">打几轮</label>
                             <div class="layui-input-block">
-                                <input type="number" name="role_tupo_boci_num" value="10" placeholder="请输入次数" class="layui-input">
+                                <input type="number" name="role_tupo_boci_num" value="10" min="1" max="98" step="1" placeholder="轮次（1～98）" class="layui-input">
                             </div>
                         </div>
                         <div class="layui-form-item">
@@ -1359,7 +1359,7 @@
                         <div class="layui-form-item">
                             <label class="layui-form-label">打几轮（如果有无尽关卡）</label>
                             <div class="layui-input-block">
-                                <input type="number" name="mihan_boci_num" value="10" placeholder="请输入次数" class="layui-input">
+                                <input type="number" name="mihan_boci_num" value="10" min="1" max="98" step="1" placeholder="轮次（1～98）" class="layui-input">
                             </div>
                         </div>
                         <div class="layui-form-item">
@@ -1797,6 +1797,14 @@
                                 <i class="layui-icon layui-icon-tips"></i> 委托任务中，探险、驱离时主控艾达会放e，扼守不会，因为艾达放e会位移
                                 <br>
                                 <i class="layui-icon layui-icon-tips"></i> 梦魇迷境任务暂时推荐主控芙洛拉
+                                <br>
+                                <i class="layui-icon layui-icon-tips"></i> 螺旋迷境强制主控芙洛拉，需要关闭【动态镜头回正】。设置-操作设置-动态镜头回正！！！
+                                <br>
+                                <i class="layui-icon layui-icon-tips"></i> 螺旋迷境因为寻路需要花不少时间，所以只推荐打自己能秒的等级
+                                <br>
+                                <i class="layui-icon layui-icon-tips"></i> 螺旋迷境目前仅支持山地地图，宫殿地图暂不支持，识别到宫殿地图会自动重开
+                                <br>
+                                <i class="layui-icon layui-icon-tips"></i> 螺旋迷境对设备有一定要求，太卡的不推荐
                             </div>
                         </div>
 
@@ -1836,7 +1844,7 @@
                                 </div>
                                 <div class="layui-col-xs6">
                                     <div style="font-size: 12px; color: #666; margin-bottom: 4px;">轮次</div>
-                                    <input type="number" id="add_anhei4_boci" value="1" min="1" step="1" placeholder="轮次" aria-label="轮次" class="layui-input">
+                                    <input type="number" id="add_anhei4_boci" value="1" min="1" max="98" step="1" placeholder="轮次（1～98）" aria-label="轮次" class="layui-input">
                                 </div>
                             </div>
                             <div class="layui-row" style="margin-top: 5px;">
@@ -1923,6 +1931,7 @@
 <script src="js/jquery.min.js"></script>
 
 <script src="js/form-options.js"></script>
+<script src="js/wave-config.js"></script>
 <script src="js/update-log.js"></script>
 <script src="js/task-list.js"></script>
 <script src="js/mod-config.js"></script>

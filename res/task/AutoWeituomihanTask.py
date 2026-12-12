@@ -1,4 +1,5 @@
 from ...res.task.BaseTask import BaseTask
+from ...res.util.WaveConfig import normalize_wave_count
 from ...res.combat.local.CombatSkillController import CombatSkillController
 from ...res.assets.color import *
 import datetime
@@ -74,7 +75,7 @@ class AutoWeituomihanTask(BaseTask):
     def init_task(self):
         # 初始化
         self.level_max_count = int(self.uiconfig['mihan_max_num'])
-        self.level_boci = int(self.uiconfig['mihan_boci_num'])
+        self.level_boci = normalize_wave_count(self.uiconfig.get('mihan_boci_num'), "委托密函轮次")
 
         # 构建自定义技能配置传入【角色技能搓招】
         skill_config = {
@@ -638,7 +639,7 @@ class AutoWeituomihanTask(BaseTask):
                 res = self.find_my_color(common_color,"副本退出-退出委托")
                 if res:
                     self.sleep(1)
-                    if self.find_my_color(common_color,"副本退出-退出委托"):
+                    if self.is_text_re_in_ocr(rect=[663, 589, 1274, 704], pattern="[退出委托]+"):
                         print("战斗完成")
                         return True
 
@@ -720,6 +721,14 @@ class AutoWeituomihanTask(BaseTask):
         while 1:
             if self.time() - start_time > max_time:
                 return False
+
+            # 副本结束
+            res = self.find_my_color(common_color, "副本退出-退出委托")
+            if res:
+                self.sleep(1)
+                if self.is_text_re_in_ocr(rect=[663, 589, 1274, 704], pattern="[退出委托]+"):
+                    print("战斗完成！")
+                    return True
 
             res = self.find_my_color(weituomihan_color,"密函报酬选择")
             if res:

@@ -1,4 +1,5 @@
 from ...res.cloud_task.CloudBaseTask import CloudBaseTask
+from ...res.util.WaveConfig import normalize_wave_count
 from ...res.assets.cloud_color import *
 
 
@@ -60,7 +61,7 @@ class CloudAutoRoleBreakthroughTask(CloudBaseTask):
         # 初始化
         self.level_grade = int(self.uiconfig["role_tupo_grade"])
         self.level_max_count = int(self.uiconfig["role_tupo_max_num"])
-        self.level_boci = int(self.uiconfig["role_tupo_boci_num"])
+        self.level_boci = normalize_wave_count(self.uiconfig.get("role_tupo_boci_num"), "云-角色突破轮次")
         self.level_property = self.uiconfig["role_tupo_property"]
         self.level_skill_e_time = float(self.uiconfig["role_tupo_skill_e_time"])
         self.level_skill_e_count = int(self.uiconfig["role_tupo_skill_e_count"])

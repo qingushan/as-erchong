@@ -1,4 +1,5 @@
 from ...res.task.BaseTask import BaseTask
+from ...res.util.WaveConfig import normalize_wave_count
 from ...res.combat.local.CombatSkillController import CombatSkillController
 from ...res.assets.color import *
 
@@ -73,7 +74,7 @@ class AutoRoleBreakthroughTask(BaseTask):
         # 初始化
         self.level_grade = int(self.uiconfig['role_tupo_grade'])
         self.level_max_count = int(self.uiconfig['role_tupo_max_num'])
-        self.level_boci = int(self.uiconfig['role_tupo_boci_num'])
+        self.level_boci = normalize_wave_count(self.uiconfig.get('role_tupo_boci_num'), "角色突破轮次")
         self.level_property = self.uiconfig['role_tupo_property']
 
         # 构建自定义技能配置传入【角色技能搓招】
@@ -135,13 +136,13 @@ class AutoRoleBreakthroughTask(BaseTask):
         elif self.level_grade == 20:
             self.click(119,213)
         elif self.level_grade == 30:
-            self.click(119,261)
+            self.click(129,282)
         elif self.level_grade == 40:
             self.click(115,305)
         elif self.level_grade == 50:
             self.click(118,348)
         elif self.level_grade == 60:
-            self.click(118,395)
+            self.click(123,419)
         elif self.level_grade == 70:
             self.click(112,440)
 
@@ -214,7 +215,7 @@ class AutoRoleBreakthroughTask(BaseTask):
 
     def unlocking(self):
         # 开锁
-        res = self.click_until_ocr(796,360,rect=[1120,532,1232,618],pattern="快速")
+        res = self.click_until_ocr(796,360,rect=[1120,532,1232,618],pattern="[快速]+")
         if not res:
             print("开锁失败")
             self.click(1227,44)
@@ -262,13 +263,13 @@ class AutoRoleBreakthroughTask(BaseTask):
         self.walk_to_w(1000*1.5)
         self.sleep(0.5)
         for i in range(15):
-            res = self.is_text_re_in_ocr(rect=self.interaction_text_rect["单行"],pattern="操作")
+            res = self.is_text_re_in_ocr(rect=self.interaction_text_rect["单行"],pattern="[操作]+")
             if res:
                 break
             self.walk_to_w(300)
             self.sleep(1)
 
-        res = self.is_text_re_in_ocr(rect=self.interaction_text_rect["单行"],pattern="操作")
+        res = self.is_text_re_in_ocr(rect=self.interaction_text_rect["单行"],pattern="[操作]+")
         if not res:
             print("激活副本失败")
             return False
@@ -417,6 +418,14 @@ class AutoRoleBreakthroughTask(BaseTask):
         while 1:
             if self.time() - start_time > max_time:
                 return False
+
+            # 副本结束
+            res = self.find_my_color(common_color, "副本退出-退出委托")
+            if res:
+                self.sleep(1)
+                if self.is_text_re_in_ocr(rect=[663, 589, 1274, 704], pattern="[退出委托]+"):
+                    print("战斗完成！")
+                    return True
 
             res = self.find_my_color(common_color,"波次结束界面")
             if res:
