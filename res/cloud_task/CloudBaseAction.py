@@ -1,6 +1,7 @@
 from ascript.android import action
 from ascript.android.action import Path
 from ...res.task.BaseGame import BaseGame
+from ...res.util.SkillPositions import validate_skill_position
 
 import random
 
@@ -83,22 +84,22 @@ class CloudBaseAction(BaseGame):
         y = self.cloud_walk_button_center_y
         self.slide(self.cloud_walk_button_center_x, self.cloud_walk_button_center_y, x, y, dur=walk_time, after_sleep=after_sleep)
 
-    def skill_e(self, dur=20, after_sleep=1):
+    def skill_e(self, dur=20, after_sleep=1, position=None):
         # 小技能
-        x = self.cloud_action_button_position["小技能"][0]
-        y = self.cloud_action_button_position["小技能"][1]
+        x, y = (self.cloud_action_button_position["小技能"] if position is None else
+                validate_skill_position(position, self.screen_width, self.screen_height))
         self.click(x, y, dur=dur, after_sleep=after_sleep)
 
-    def skill_q(self, after_sleep=1):
+    def skill_q(self, after_sleep=1, position=None):
         # 大招
-        x = self.cloud_action_button_position["大招"][0]
-        y = self.cloud_action_button_position["大招"][1]
+        x, y = (self.cloud_action_button_position["大招"] if position is None else
+                validate_skill_position(position, self.screen_width, self.screen_height))
         self.click(x, y, after_sleep=after_sleep)
 
-    def skill_z(self,after_sleep=1):
+    def skill_z(self, after_sleep=1, position=None):
         # 魔灵技
-        x = self.cloud_action_button_position["魔灵技"][0]
-        y = self.cloud_action_button_position["魔灵技"][1]
+        x, y = (self.cloud_action_button_position["魔灵技"] if position is None else
+                validate_skill_position(position, self.screen_width, self.screen_height))
         self.click(x, y, after_sleep=after_sleep)
 
     def combat_left_click(self,dur=20,after_sleep=0.1):

@@ -53,6 +53,11 @@ function hasMihanTask(taskListValue) {
 function bindFormSubmit(form, layer) {
     form.on('submit(demo2)', function(data) {
         var field = data.field;
+        var waveError = validateWaveFields(field);
+        if (waveError) {
+            layer.msg(waveError, {icon: 5, anim: 6});
+            return false;
+        }
 
         $('input[type="checkbox"]').each(function() {
             var name = $(this).attr('name');

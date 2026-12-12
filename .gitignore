@@ -1,6 +1,7 @@
 .idea/
 .vscode/
 codex-profile/
+/debug/
 
 __pycache__/
 **/__pycache__/

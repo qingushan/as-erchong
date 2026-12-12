@@ -1,7 +1,8 @@
 from ...res.cloud_task.CloudBaseAction import CloudBaseAction
+from .SkillPositions import SkillPositionConfig
 
 
-class CloudRoleSkillUtil(CloudBaseAction):
+class CloudRoleSkillUtil(SkillPositionConfig, CloudBaseAction):
     # 云游戏角色技能搓招
     def __init__(self):
         super().__init__()
@@ -10,9 +11,26 @@ class CloudRoleSkillUtil(CloudBaseAction):
         self.skill_type = None
         self.skill_config_custom = {}
         self.skill_config = {}
+        self.skill_positions = {}
 
-    def init_config(self, role_type="0"):
+    def _skill_position_screen_size(self):
+        return self.screen_width, self.screen_height
+
+    def skill_q(self, after_sleep=1, position=None):
+        return super().skill_q(
+            after_sleep=after_sleep, position=self._resolve_skill_position("skill_q", position))
+
+    def skill_e(self, dur=20, after_sleep=1, position=None):
+        return super().skill_e(
+            dur=dur, after_sleep=after_sleep, position=self._resolve_skill_position("skill_e", position))
+
+    def skill_z(self, after_sleep=1, position=None):
+        return super().skill_z(
+            after_sleep=after_sleep, position=self._resolve_skill_position("skill_z", position))
+
+    def init_config(self, role_type="0", skill_positions=None):
         # 初始化配置
+        self.set_skill_positions(skill_positions)
         self.skill_type = role_type
 
         if self.skill_type == "0":

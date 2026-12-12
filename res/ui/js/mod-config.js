@@ -7,6 +7,7 @@
  * - 渲染配置表格
  *
  * 真正提交给 Python 的数据放在隐藏域 #input_mod_config_list 中，格式是 JSON 字符串。
+ * 轮次规则由 wave-config.js 提供，与副本次数校验分开。
  */
 
 // 夜航手册配置队列。每一项结构：{ grade, num, boci, level }。
@@ -18,9 +19,7 @@ function initModConfigList(data) {
         if (data.mod_config_list) {
             modConfigList = JSON.parse(data.mod_config_list);
             $.each(modConfigList, function(index, item) {
-                if (!item.boci || item.boci <= 0) {
-                    item.boci = "1";
-                }
+                item.boci = normalizeWaveCount(item.boci);
             });
         }
     } catch(e) {
@@ -65,8 +64,8 @@ function bindModConfigEvents(layer) {
             return;
         }
 
-        if (!bociVal || bociVal <= 0) {
-            layer.msg("轮次必须大于0", {icon: 5, anim: 6});
+        if (!isValidWaveCount(bociVal)) {
+            layer.msg("轮次必须为1～98的整数", {icon: 5, anim: 6});
             return;
         }
 

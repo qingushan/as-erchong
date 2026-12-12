@@ -1,4 +1,5 @@
 from ...res.task.BaseTask import BaseTask
+from ...res.util.WaveConfig import normalize_wave_count
 from ...res.combat.local.CombatSkillController import CombatSkillController
 from ...res.assets.color import *
 
@@ -59,7 +60,7 @@ class AutoJjbTask(BaseTask):
         # 初始化
         self.level_grade = int(self.uiconfig['jjb_grade'])
         self.level_max_count = int(self.uiconfig['jjb_max_num'])
-        self.level_boci = int(self.uiconfig['jjb_boci_num'])
+        self.level_boci = normalize_wave_count(self.uiconfig.get('jjb_boci_num'), "皎皎币轮次")
 
         self.level_more_award = int(self.uiconfig['jjb_level_more_award'])
         
@@ -112,15 +113,15 @@ class AutoJjbTask(BaseTask):
     def select_level_grade(self):
         # 选择等级
         if self.level_grade == 40:
-            self.click(126,165)
+            self.click(117,208)
         elif self.level_grade == 50:
-            self.click(129,211)
+            self.click(118,254)
         elif self.level_grade == 60:
-            self.click(120,257)
+            self.click(122,298)
         elif self.level_grade == 70:
-            self.click(118,306)
+            self.click(119,344)
         elif self.level_grade == 80:
-            self.click(121,348)
+            self.click(115,388)
 
         self.sleep(1)
 
@@ -751,7 +752,7 @@ class AutoJjbTask(BaseTask):
             res = self.find_my_color(common_color,"副本退出-再次进行")
             if res:
                 self.sleep(1)
-                if self.is_text_re_in_ocr(rect=[791,649,1017,699],pattern="再次进行"):
+                if self.is_text_re_in_ocr(rect=[663,589,1274,704],pattern="[再次进行]+"):
                     print("任务失败！！！")
                     return True
 

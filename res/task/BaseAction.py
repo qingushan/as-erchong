@@ -1,6 +1,7 @@
 from ascript.android import action
 from ascript.android.action import Path
 from ...res.task.BaseGame import BaseGame
+from ...res.util.SkillPositions import validate_skill_position
 
 import random
 import time
@@ -162,10 +163,10 @@ class BaseAction(BaseGame):
         action.gesture([line1,line2])
         self.sleep(walk_time/1000)
 
-    def skill_e(self, dur=20, after_sleep=1):
+    def skill_e(self, dur=20, after_sleep=1, position=None):
         # 小技能
-        x = self.action_button_position["小技能"][0]
-        y = self.action_button_position["小技能"][1]
+        x, y = (self.action_button_position["小技能"] if position is None else
+                validate_skill_position(position, self.screen_width, self.screen_height))
         self.click(x, y, dur=dur, after_sleep=after_sleep)
         self.skill_time['小技能_释放时间'] = time.time()
     
@@ -266,17 +267,17 @@ class BaseAction(BaseGame):
         action.gesture([line1,line2])
         self.sleep(0.2)
 
-    def skill_q(self, after_sleep=1):
+    def skill_q(self, after_sleep=1, position=None):
         # 大招
-        x = self.action_button_position["大招"][0]
-        y = self.action_button_position["大招"][1]
+        x, y = (self.action_button_position["大招"] if position is None else
+                validate_skill_position(position, self.screen_width, self.screen_height))
         self.click(x, y, after_sleep=after_sleep)
         self.skill_time['大招_释放时间'] = time.time()
 
-    def skill_z(self,after_sleep=1):
+    def skill_z(self, after_sleep=1, position=None):
         # 魔灵技
-        x = self.action_button_position["魔灵技"][0]
-        y = self.action_button_position["魔灵技"][1]
+        x, y = (self.action_button_position["魔灵技"] if position is None else
+                validate_skill_position(position, self.screen_width, self.screen_height))
         self.click(x, y, after_sleep=after_sleep)
         self.skill_time['魔灵技_释放时间'] = time.time()
 

@@ -125,17 +125,17 @@ def test11(uiconfig):
     # task.action_dodge_to_w()
 
     # 暗黑四
-    task = AutoAnhei4Task(uiconfig)
-    # 单独测试螺旋迷境时也按页面配置初始化主控，避免沿用默认空技能模组。
-    task.level = "螺旋迷境"
-    task.get_level_type()
-    lxmj_config = next((item for item in task.anhei4_config_list if item.get("name") == task.level),
-                       {"name": task.level, "role": "0"})
-    # 当前螺旋迷境调试固定使用芙洛拉8-1，复制配置避免改动任务列表。
-    lxmj_config = dict(lxmj_config, role="8")
-    task.set_skill_config(lxmj_config)
-    task.commbat_lxmj()
-    exit()
+    # task = AutoAnhei4Task(uiconfig)
+    # # 单独测试螺旋迷境时也按页面配置初始化主控，避免沿用默认空技能模组。
+    # task.level = "螺旋迷境"
+    # task.get_level_type()
+    # lxmj_config = next((item for item in task.anhei4_config_list if item.get("name") == task.level),
+    #                    {"name": task.level, "role": "0"})
+    # # 当前螺旋迷境调试固定使用芙洛拉8-1，复制配置避免改动任务列表。
+    # lxmj_config = dict(lxmj_config, role="8")
+    # task.set_skill_config(lxmj_config)
+    # task.commbat_lxmj()
+    # exit()
     # map_label = task.find_my_color(common_color, "任务黄色图标")
     # if map_label:
     #     dis = task.get_next_map_dis(map_label)
@@ -177,6 +177,6 @@ def test11(uiconfig):
     # task = CloudAutoFindPropWorldTask(uiconfig)
     # task.test()
 
-    # app_game = AppGame(uiconfig)
-    # app_game.run()
+    app_game = AppGame(uiconfig)
+    app_game.run()
 

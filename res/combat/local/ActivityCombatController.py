@@ -60,8 +60,9 @@ class ActivityCombatController(CombatSkillController):
         }
     }
 
-    def configure(self, skill_type, skill_z_max_time=9999, skill_z_max_count=1):
-        """加载活动角色/模式配置，并应用 UI 传入的魔灵参数。"""
+    def configure(self, skill_type, skill_z_max_time=9999, skill_z_max_count=1, skill_positions=None):
+        """加载活动模组、魔灵参数及可选Q/E/Z坐标；未传坐标清空旧覆盖。"""
+        self.set_skill_positions(skill_positions)
         self.skill_type = skill_type
         self.role = self.get_role_name(skill_type)
         self.skill_config = dict(self.CONFIGS.get(skill_type, {}))
