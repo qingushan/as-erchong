@@ -546,3 +546,46 @@ class BaseTask(BaseAction, BaseFind):
         self.sleep(1)
         self.click_until_ocr(x=39, y=198, rect=[545, 71, 714, 124], pattern="委托")
         self.sleep(1)
+
+    def read_next_map_dis(self, max_regions=2):
+        """用 MLKit 读取当前任务图标下方距离，返回整数米数；未识别到返回 None。
+
+        通用识别能力：以「任务黄色图标」坐标为锚点裁剪其下方区域，读取「XX米」。
+        供螺旋迷境地图判定、狩月人之阶月阶地图判定等场景复用。
+        map_label 为当前截图的图标坐标（含 x/y）。最多识别两个裁剪区域，
+        不转镜头、不移动、不复用旧距离；超过 200 米需扩大区域重读一致才接受。
+        """
+        map_label = self.await_until_color(common_color, "任务黄色图标")
+        if not map_label:
+            return None
+        x, y = round(map_label.x), round(map_label.y)
+        large_distance = None
+        for half_width, top, bottom in [(50, 10, 55), (70, 5, 70)][:max(0, min(2, max_regions))]:
+            rect = [max(0, x - half_width), max(0, y + top),
+                    min(self.screen_width, x + half_width), min(self.screen_height, y + bottom)]
+            if rect[0] >= rect[2] or rect[1] >= rect[3]:
+                continue
+            try:
+                texts = [item.text for item in self.ocr(rect=rect) or []]
+            except Exception as error:
+                print(f"下一地点距离MLKit识别异常：{error}")
+                continue
+            print(f"下一地点距离MLKit：范围={rect}，原文={texts}")
+            distances = set()
+            for text in texts:
+                # 必须带单位，拒绝裸数字伤害、小数和负数；不倒序或补猜漏掉的数字。
+                for match in re.finditer(r"(?<![\d.,A-Za-z+\-])(\d{1,4})\s*(?:米|[mM])(?![A-Za-z\d])", text):
+                    distances.add(int(match.group(1)))
+            if len(distances) != 1:
+                continue
+            distance = distances.pop()
+            if large_distance is not None:
+                if abs(distance - large_distance) <= 3:
+                    return distance
+                print(f"下一地点距离重读不一致：{large_distance}米/{distance}米")
+                return None
+            if distance <= 200:
+                return distance
+            # 200米仅是重读阈值，不是地图距离上限；单区域模式下不接受未复核的大读数。
+            large_distance = distance
+        return None

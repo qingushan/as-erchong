@@ -24,17 +24,12 @@ class ActivityCombatController(CombatSkillController):
             "skill_z_max_time": 9999, "skill_z_max_count": 1
         },
         "8-4-1": {
-            "max_time": 0.8, "skill_z_max_time": 9999, "skill_z_max_count": 1,
-            "skill_e_max_time": -1, "skill_e_max_count": 1,
-            # 战斗循环开始 15 秒后进入第二阶段：加快重击，并停止自动释放 E。
-            "phase_switch_time": 15, "phase_switched": False,
-            "combat_start_time": 0,
+            # 全程单一阶段：每 1 秒同时释放 E 技能与重击
+            "max_time": 1, "skill_z_max_time": 9999, "skill_z_max_count": 1,
         },
         "8-4-2": {
-            "skill_e_max_time": 3, "skill_e_max_count": 1,
-            "skill_z_max_time": 10, "skill_z_max_count": 1,
-            "skill_click_max_time": 5, "skill_click_max_count": 1,
-            "click_lock_boss_max_time": 99999
+            # 全程单一阶段：每 1 秒同时释放 E 技能与重击
+            "max_time": 1, "skill_z_max_time": 9999, "skill_z_max_count": 1,
         },
         "9-4-2": {
             "skill_z_max_time": 10, "skill_z_max_count": 1,
@@ -77,19 +72,10 @@ class ActivityCombatController(CombatSkillController):
             if key.endswith("_last_time"):
                 if key == "skill_z_last_time":
                     self.skill_config[key] = now
-                elif key == "skill_click_last_time" and self.skill_type == "8-4-2":
-                    # 芙洛拉常规活动保留进入副本后约 5 秒再重击的节奏。
-                    self.skill_config[key] = now
                 else:
                     self.skill_config[key] = 0
         if "index_" in self.skill_config:
             self.skill_config["index_"] = 0
-        if self.skill_type == "8-4-1":
-            # 每次进入新副本都从第一阶段重新开始，不能沿用上一局已经切换的状态。
-            self.skill_config["max_time"] = 2
-            self.skill_config["skill_e_max_time"] = 0.5
-            self.skill_config["phase_switched"] = False
-            self.skill_config["combat_start_time"] = 0
 
     def before(self):
         """执行进入副本后、寻敌前的活动开场连招。"""
@@ -115,33 +101,77 @@ class ActivityCombatController(CombatSkillController):
             self.sleep(1)
             self.walk_to_w(walk_time=2000)
         elif self.skill_type in ("8-4-1", "8-4-2"):
-            for _ in range(2):
-                self.action_jump_fly()
+            # 新版狩月人之阶，地图可能会不一样
+            # 四张地图
+            # 直线上坡：619-647  633,216     61米
+            # 正前方：624-650   637,271     46米
+            # 上楼梯：>700                  45米
+            # 下方：<605                   54米
+            map_type = -1
+
+            # 月阶地图识别：读取任务黄色图标下方的距离（米）
+            dis = self.read_next_map_dis()
+            print(f"月阶地图距离:{dis}")
+
+            # 开启大招
+            for i in range(3):
+                self.skill_q(after_sleep=0.2)
+            self.sleep(12)
+
+            # 四张地图的任务图标距离各不相同，按距离判定地图类型
+            map_type_by_dis = {
+                0: 61,  # 直线上坡
+                1: 46,  # 正前方
+                2: 45,  # 上楼梯
+                3: 54,  # 下方
+            }
+            map_type = -1
+            if dis is not None:
+                map_type = min(map_type_by_dis, key=lambda k: abs(map_type_by_dis[k] - dis))
+                # 与期望距离偏差超过 3 米视为识别异常
+                if abs(map_type_by_dis[map_type] - dis) > 3:
+                    print(f"月阶地图距离异常：{dis}米")
+                    map_type = -1
+
+            print(f"当前地图:{map_type}")
+            if map_type == -1:
+                print("月阶地图异常！")
+                return False
+
+            if map_type == 0:
+                self.action_jump_fly(after_sleep=2)
+                self.combat_left_click()
                 self.sleep(0.5)
-            self.sleep(1)
-            # 芙洛拉开场跳跃后视角可能偏离任务目标；先将黄色任务图标转到屏幕中央，
-            # 再释放大招，避免大招和后续走位朝错误方向执行。该调用复用活动任务的
-            # rotate_view_to_middle_by_color 实现，控制器本身不重复坐标和找色逻辑。
+                self.skill_e(after_sleep=0.3)
+                self.skill_e(after_sleep=0.3)
 
-            self.skill_q(after_sleep=4 + 10)
-            self.skill_q(after_sleep=4)
-            self.skill_q(after_sleep=4 + 4)
-
-            self.rotate_view_to_middle_by_color(common_color, "任务黄色图标")
-            self.sleep(1)
-
-            self.sleep(6)
-
-            if self.skill_type == "8-4-1":
-                for i in range(8):
-                    self.skill_e(after_sleep=0.5)
-                self.combat_left_click(dur=500)
-                self.sleep(0.5)
-                for i in range(2):
-                    self.skill_e(after_sleep=0.5)
-            else:
+            elif map_type == 1:
+                for _ in range(3):
+                    self.action_jump_fly()
+                    self.sleep(0.5)
+                self.skill_e(after_sleep=0.3)
+                self.skill_e(after_sleep=0.3)
+            elif map_type == 2:
                 for _ in range(2):
                     self.action_jump_fly()
+                    self.sleep(0.5)
+                self.sleep(1)
+
+                self.rotate_view_to_middle_by_color(common_color, "任务黄色图标")
+                self.sleep(1)
+
+                for i in range(8):
+                    self.skill_e(after_sleep=0.3)
+
+            elif map_type == 3:
+                for _ in range(3):
+                    self.action_jump_fly()
+                    self.sleep(0.5)
+                self.skill_e(after_sleep=0.3)
+                self.skill_e(after_sleep=0.3)
+
+            return True
+
         elif self.skill_type in ("9-4-2",):
             for _ in range(2):
                 self.action_jump_fly()
@@ -306,9 +336,7 @@ class ActivityCombatController(CombatSkillController):
         if self.skill_type in ("3-4-1", "3-4-2"):
             self.skill_config["last_time"] = now
             self.skill_config["skill_last_time"] = now
-        elif self.skill_type == "8-4-1":
-            # 以正式进入战斗循环的时间作为 15 秒阶段切换基准；开场连招耗时不计入。
-            self.skill_config["combat_start_time"] = now
+        elif self.skill_type in ("8-4-1", "8-4-2"):
             self.skill_config["last_time"] = 0
         elif self.skill_type == "9-4-2":
             self.lock_enemy()
@@ -367,36 +395,13 @@ class ActivityCombatController(CombatSkillController):
                 self.skill_e_suyi_0()
             self._cast_z()
             self.sleep(0.1)
-        elif self.skill_type == "8-4-1":
-            # 第二阶段只切换一次。将 E 间隔设为极大值等价于停止自动释放 E，
-            # 同时把重击间隔从 2 秒缩短到 0.8 秒。
-            if (not self.skill_config["phase_switched"] and
-                    self.time() - self.skill_config["combat_start_time"] >=
-                    self.skill_config["phase_switch_time"]):
-                self.skill_config["max_time"] = 0.8
-                self.skill_config["skill_e_max_time"] = 99999
-                self.skill_config["phase_switched"] = True
-                print("芙洛拉分组赛进入第二阶段：重击间隔0.8秒，停止自动释放E技能")
-
-            # 当前关闭战斗循环中的自动右转，开场阶段只使用任务黄色图标校正方向。
-            # 后续如需恢复第一阶段右转，应仅在 phase_switched 为 False 时执行。
-            # if not self.skill_config["phase_switched"]:
-            #     self.rotate_view_to_right(250, dur=100, after_sleep=0.1)
-
-            if self.time() - self.skill_config["last_time"] > self.skill_config["max_time"]:
+        elif self.skill_type in ("8-4-1", "8-4-2"):
+            # 全程单一阶段：每 1 秒同时释放 E 技能与重击。
+            if self.time() - self.skill_config["last_time"] >= self.skill_config["max_time"]:
+                # self.skill_e(after_sleep=0.1)
                 self.combat_left_click(dur=500)
                 self.skill_config["last_time"] = self.time()
-            # self._cast("skill_e", self.skill_e, after_sleep=0.5)
             self._cast_z()
-            self.sleep(0.1)
-        elif self.skill_type == "8-4-2":
-            if self._ready("click_lock_boss"):
-                self.lock_enemy()
-                self.skill_config["click_lock_boss_last_time"] = self.time()
-            self._cast("skill_e", self.skill_e, after_sleep=0.5)
-            self._cast("skill_click", lambda after_sleep=0: self.combat_left_click(dur=500))
-            self._cast_z()
-            self.combat_left_click()
             self.sleep(0.1)
         elif self.skill_type == "9-4-2":
             self._cast("skill_e", self.skill_e, after_sleep=0.5)

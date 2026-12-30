@@ -124,7 +124,7 @@ CloudRoleSkillUtil(CloudBaseAction)
 - **BaseGame**：屏幕/按键坐标（区分本地与云）、`skill_time` CD 表、`position_is_left_or_right`（目标在屏幕左/中/右/后）、技能就绪判断（区域颜色计数）。
 - **BaseAction**：`click`（带随机偏移）、`walk_to_w/s/a/d`、`rotate_view_to_*`（滑动转视角）、`skill_e/q/z`、闪避/跳跃/锁敌/下蹲，多指手势（`action.gesture + Path`）实现"边走边闪避/跳跃释放技能"以及角色专属连招（赛琪/苏已/煜明）。
 - **BaseFind**：`FindColors.find` 找色、`Ocr.mlkitocr_v2` OCR、`OcrX`+font.t 点阵识别；`find_my_color(color_dict, name)` 统一按字典取 colors/rect/diff。
-- **BaseTask**：组合动作+识别的通用套路：`click_color_to_color`（点击直到下个界面出现）、`click_until_ocr`、`rotate_view_to_middle_by_color`（转视角把目标转到屏幕中央）、`walk_to_color_disapper`、`ocr_boss`（识别7个boss）、开锁、委托密函执行状态（KeyValue `is_execute_mihan`）、`role_restoration` 角色复位、`go_home`、`go_to_lilian`。
+- **BaseTask**：组合动作+识别的通用套路：`click_color_to_color`（点击直到下个界面出现）、`click_until_ocr`、`rotate_view_to_middle_by_color`（转视角把目标转到屏幕中央）、`walk_to_color_disapper`、`ocr_boss`（识别7个boss）、`read_next_map_dis`（读取「任务黄色图标」下方距离，供螺旋迷境/活动月阶地图判定复用）、开锁、委托密函执行状态（KeyValue `is_execute_mihan`）、`role_restoration` 角色复位、`go_home`、`go_to_lilian`。
 
 ### 任务类通用结构（Auto*Task）
 每个任务类基本都有：`init_task`（读 uiconfig 参数）→ `go_to_level`（导航到副本入口）→ `select_level_grade`（选难度）→ `go_in_level` → `go_to_activate_level_XX`（按等级分路线走图，XX=等级，A/B/C 为分支路线）→ `combat`（战斗循环，普通任务调 `CombatSkillController`，沉浸式戏剧/联袂演绎/活动调各自专用控制器）→ `quit_level`/`level_exit` → `refresh_log`（更新悬浮日志）→ `run`（主循环）。
@@ -205,8 +205,8 @@ CloudRoleSkillUtil(CloudBaseAction)
 - 普通控制器保留自定义技能以及赛琪、止流、灾厄武器角色等普通副本模组；沉浸式戏剧、联袂演绎、活动技能分别位于 `CJSXJCombatController`、`LMYYCombatController`、`ActivityCombatController`，不再混入普通控制器。
 - 四个控制器根据 `skill_type` 第一段统一映射并打印角色展示名称（`ROLE_NAME_MAP`：0 自定义 / 1 赛琪 / 2 止流 / 3 苏乙 / 4 扶疏 / 5 猪妹 / 6 菲娜 / 7 煜明 / 8 芙洛拉 / 9 艾达 / 10 法露茜），例如 `8-1`、`8-2-2`、`8-4-1` 均显示“芙洛拉”，`10-4-1`/`10-4-2` 显示“法露茜”；该名称只用于日志展示，不参与战斗分支判断。
 - 三个专用控制器继承 `CombatSkillController` 的公共能力并各自维护技能状态；活动任务调用 `before()`、`start()`、`tick()`，沉浸式戏剧和联袂演绎调用各自的 `tick()`。
-- 活动芙洛拉（`8-4-1`/`8-4-2`）开场跳跃后，会在释放大招前调用 `rotate_view_to_middle_by_color(common_color, "任务黄色图标")`，把任务目标调整到视野中央。
-- 活动芙洛拉分组赛（`8-4-1`）以正式战斗循环开始时间计时，15 秒后切换第二阶段，重击间隔由 2 秒缩短为 0.8 秒、E 技能间隔改为 99999 秒；当前战斗循环中的自动右转处于关闭状态，进入下一局时恢复第一阶段参数。
+- 活动芙洛拉（`8-4-1`/`8-4-2`）开场先用 `read_next_map_dis()` 读取任务图标下方距离判定月阶地图（直线上坡 61 米 / 正前方 46 米 / 上楼梯 45 米 / 下方 54 米，取最接近值、偏差 >3 米判异常），再连放 3 次大招并等待 10 秒，随后按地图类型执行对应的跳跃/转视角/走位。
+- 活动芙洛拉（`8-4-1`/`8-4-2`）全程单一阶段：每 1 秒同时释放 E 技能与重击（`combat_left_click(dur=500)`），无阶段切换；战斗循环中不自动右转。
 - 活动法露茜（`10-4-1`/`10-4-2`）：`before()` 先连续两次跳飞，再连放大招，随后 `rotate_view_to_middle_by_color(common_color, "任务黄色图标")` 把任务图标对到视野中央，最后跳飞 + 平A + 两次锁敌；`tick()` 按 Q→E→Z 冷却循环（`skill_q_max_time` 为 99999，大招仅在开场释放）。
 - `res/combat/cloud/` 已预留云游戏控制器包，但本次仅重构本地游戏；云任务仍使用 `res/util/CloudRoleSkillUtil.py`，调用路径和行为均未改变。
 - 支持各任务从 UI 注入自定义连招 `set_role_skill_config_custom`；该方法同时登记魔灵覆盖配置。控制器提供统一的 `apply_skill_z(max_time, max_count)`，并在每次技能模组重建或重置后自动恢复，因此任务层不再保留重复的 `add_moling_skill()` 中转方法。
